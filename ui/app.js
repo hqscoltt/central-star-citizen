@@ -4,7 +4,7 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids.filter((k) => k !== null && k !== ''))
   return n
 }
-let st, bp, rows = [], toastTimer, searchId = 0
+let st, bp, toastTimer
 
 function toast(msg, bad) {
   $('toast').textContent = msg
@@ -30,11 +30,10 @@ async function refresh() {
   $('root').textContent = st.root || 'não encontrada'
   $('auto').checked = st.autoUpdate
   $('sounds').checked = st.sounds; $('music').checked = st.music; $('volume').value = st.volume
-  for (const [id, opts, val] of [['variant', st.variants, st.variant], ['model', st.models, st.model]]) {
+  for (const [id, opts, val] of [['variant', st.variants, st.variant]]) {
     $(id).replaceChildren(...Object.entries(opts).map(([value, text]) => el('option', { value, textContent: text })))
     $(id).value = val
   }
-  $('key').placeholder = st.hasKey ? 'chave salva (cole outra para trocar)' : 'cole sua chave aqui'
   drawChannels()
   playVideo()
   playMusic()
@@ -84,7 +83,7 @@ function drawChannels() {
 async function install(channel) {
   const r = await api('install', { channel })
   await refresh()
-  toast(`${r.name} em português: ${r.lines.toLocaleString('pt-BR')} textos${r.applied ? `, ${r.applied} revisados por você` : ''}.${r.offline ? ' Sem internet: usei a cópia guardada.' : ''} Se o jogo estiver aberto, reinicie.`)
+  toast(`${r.name} em português: ${r.lines.toLocaleString('pt-BR')} textos.${r.offline ? ' Sem internet: usei a cópia guardada.' : ''} Se o jogo estiver aberto, reinicie.`)
 }
 
 // ---------- blueprints ----------
@@ -176,43 +175,9 @@ function drawMissions(r) {
   $('issues').replaceChildren(...r.issues.map(issueBox))
 }
 
-// ---------- revisão ----------
-async function search() {
-  const id = ++searchId
-  $('revCount').textContent = 'Buscando...'
-  let r
-  try { r = await api('search', { query: $('revSearch').value, filter: $('revFilter').value }) } catch (e) { if (id === searchId) $('revCount').textContent = e.message; return }
-  if (id !== searchId) return
-  rows = r.rows
-  $('revCount').textContent = r.total ? `${r.total.toLocaleString('pt-BR')} textos.${r.total > rows.length ? ` Mostrando os ${rows.length} primeiros.` : ''}` : 'Nenhum texto com esse filtro.'
-  $('revAi').textContent = rows.length ? `Traduzir ${rows.length} com IA` : 'Traduzir a lista com IA'
-  $('revAi').disabled = !rows.length
-  $('revList').replaceChildren(...rows.map((row) => {
-    const area = el('textarea', { value: row.pt.replaceAll('\\n', '\n') })
-    area.setAttribute('aria-label', `Tradução de ${row.key}`)
-    const save = el('button', { textContent: 'Salvar' })
-    save.onclick = () => run(save, async () => { await api('saveRevision', { key: row.key, pt: area.value }); toast('Revisão salva. Clique em "Aplicar no jogo" quando terminar.'); undo.hidden = false; tag.textContent = 'revisado por você' })
-    const undo = el('button', { textContent: 'Desfazer revisão', hidden: !row.by })
-    undo.onclick = () => run(undo, async () => { await api('saveRevision', { key: row.key, pt: null }); area.value = row.base.replaceAll('\\n', '\n'); undo.hidden = true; tag.textContent = '' })
-    const tag = el('small', { textContent: row.stale ? 'o texto original mudou: revise de novo' : row.by ? (row.by === 'IA' ? 'traduzido por IA' : row.by === 'você' ? 'revisado por você' : 'importada') : '' })
-    return el('div', { className: 'item' }, el('div', { className: 'row' }, el('small', { textContent: row.key }), tag), el('p', { className: 'en', textContent: row.en.replaceAll('\\n', '\n') }), area, el('div', { className: 'row' }, el('span'), el('div', { className: 'row' }, undo, save)))
-  }))
-}
-
-$('revAi').addEventListener('click', async () => {
-  const keys = rows.map((r) => r.key)
-  const r = await run($('revAi'), () => api('translate', { keys }), 'Traduzindo...')
-  if (!r) return
-  toast(`${r.done} textos traduzidos${r.rejected ? `, ${r.rejected} descartados por erro nos códigos do jogo` : ''}. Uso: ${(r.usage.input + r.usage.output).toLocaleString('pt-BR')} tokens. Confira em "Revisadas".`)
-  $('revFilter').value = 'revisadas'
-  search()
-})
-on('revApply', async () => {
-  const active = await api('updateActive')
-  toast(active.length ? `Aplicado em ${active.map((a) => `${a.name} (${a.applied} revisões)`).join(', ')}. Reinicie o jogo para ver.` : 'A tradução não está ligada. Instale na tela Início.', !active.length)
-}, 'Aplicando...')
-on('revExport', async () => { if (await api('exportRevisions')) toast('Revisões e relatos exportados. Mande o arquivo para o pessoal da org.') })
-on('revImport', async () => { const r = await api('importRevisions'); if (r) { toast(`${r.added} revisões importadas, ${r.skipped} ignoradas (repetidas ou de outro patch) e ${r.addedReports} relatos de missão.`); search() } })
+// ---------- relatos de missão ----------
+on('repExport', async () => { if (await api('exportReports')) toast('Relatos salvos. Mande o arquivo para o pessoal da org.') })
+on('repImport', async () => { const r = await api('importReports'); if (r) { toast(r.added === 1 ? '1 relato novo.' : `${r.added} relatos novos.`); loadMissions() } })
 
 // ---------- geral ----------
 on('scmdb', () => api('openLink', { id: 'scmdb' }))
@@ -220,18 +185,15 @@ on('scmdbCopy', async () => { await api('copyScmdb'); toast('Link copiado. No SC
 on('pickRoot', async () => { await api('pickRoot'); await refresh() })
 on('findGame', async () => { const root = await api('findGame'); await refresh(); toast(root ? 'Jogo encontrado.' : 'Não achei o Star Citizen nos discos deste PC.', !root) }, 'Procurando...')
 on('shaders', async () => { const r = await api('clearShaders'); if (!r.canceled) toast(r.failed ? 'Alguns shaders estavam em uso. Feche o jogo e tente de novo.' : r.removed ? 'Shaders limpos.' : 'Não havia shaders para limpar.', !!r.failed) })
-on('saveKey', async () => { await api('saveSettings', { key: $('key').value }); $('key').value = ''; await refresh(); toast(st.hasKey ? 'Chave salva.' : 'Chave removida.') })
 $('auto').onchange = () => run(null, () => api('saveSettings', { autoUpdate: $('auto').checked }))
-$('model').onchange = () => run(null, () => api('saveSettings', { model: $('model').value }))
 $('variant').onchange = () => run(null, async () => { await api('saveSettings', { variant: $('variant').value }); bp = null; await refresh(); toast('Clique em Atualizar na tela Início para trocar.') })
 document.querySelectorAll('[data-link]').forEach((b) => { b.onclick = () => run(b, () => api('openLink', { id: b.dataset.link })) })
 const debounce = (fn, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms) } }
 $('bpSearch').oninput = debounce(drawBlueprints, 150); $('bpFilter').onchange = drawBlueprints
-$('revSearch').oninput = debounce(search, 300); $('revFilter').onchange = search
 
 // ---------- notícias e sininho ----------
 let news = {}, newsTab = 'comunidade'
-const GO = { comunidade: 'Ler no site', novatos: 'Abrir guia', patch: 'Ver patch notes', videos: 'Assistir', central: 'Ver no GitHub' }
+const GO = { comunidade: 'Explorar', links: 'Ler no site', novatos: 'Abrir guia', patch: 'Ver patch notes', videos: 'Assistir', central: 'Ver no GitHub' }
 function when(t) {
   if (!t) return ''
   const m = Math.round((Date.now() - t) / 6e4)
@@ -247,9 +209,15 @@ function drawNews(anim) {
   const left = anim ? 0 : $('cards').scrollLeft
   $('cards').replaceChildren(...list.map((i, n) => {
     const b = el('button', { className: `card${newsTab === 'central' ? ' notes' : ''}` })
-    const pic = i.image ? el('img', { src: i.image, alt: '', loading: 'lazy' }) : ''
-    if (pic) pic.onerror = () => pic.remove()
-    b.append(el('span', { className: 'box' }, el('span', { className: 'txt' }, el('b', { textContent: i.title }), el('small', { textContent: i.body || when(i.date) }), i.body && i.date ? el('small', { className: 'date', textContent: when(i.date) }) : '', el('em', { textContent: GO[newsTab] })), pic))
+    const img = i.image ? el('img', { src: i.image, alt: '', loading: 'lazy', draggable: false }) : null
+    const pic = img ? el('span', { className: 'pic' }, el('span', {}, img)) : ''
+    if (img) { b.classList.add('has-pic'); img.onerror = () => { pic.remove(); b.classList.remove('has-pic') } }
+    b.append(el('span', { className: 'box' }, el('span', { className: 'txt' }, el('b', { textContent: i.title }), el('small', { textContent: i.body || when(i.date) }), i.body && i.date ? el('small', { className: 'date', textContent: when(i.date) }) : '', el('em', { textContent: GO[newsTab] }))), pic)
+    if (pic && !calm) {
+      // A imagem fica acima do cartão e acompanha o mouse.
+      b.onpointermove = (e) => { if (drag?.moved) return; const r = b.getBoundingClientRect(); b.style.setProperty('--x', ((e.clientX - r.left) / r.width - 0.5).toFixed(3)); b.style.setProperty('--y', ((e.clientY - r.top) / r.height - 0.5).toFixed(3)) }
+      b.onpointerleave = () => { b.style.setProperty('--x', 0); b.style.setProperty('--y', 0) }
+    }
     if (anim) { b.classList.add('in'); b.style.setProperty('--i', Math.min(n, 5)) }
     b.onclick = () => run(b, () => api('openUrl', { url: i.url }))
     return b
@@ -365,7 +333,6 @@ function show(next, wiped) {
   playVideo()
   if (next === 'missoes') loadMissions()
   if (next === 'blueprints') loadBlueprints()
-  if (next === 'revisao') search()
 }
 
 function goTo(next) {
@@ -387,7 +354,7 @@ let space, slide = -1, slideTimer
 /** Sem o vídeo do launcher: artes oficiais das notícias, direto do site da RSI, com zoom lento. */
 function nextSlide() {
   clearTimeout(slideTimer)
-  const list = [...new Set([...(news.patch || []).slice(0, 5), ...(news.comunidade || [])].map((i) => i.image).filter(Boolean))]
+  const list = [...new Set([...(news.comunidade || []).slice(0, 5), ...(news.patch || []).slice(0, 3)].map((i) => i.image).filter(Boolean))]
   if (!list.length || !space) return
   slideTimer = setTimeout(nextSlide, 14000)
   if (tab !== 'inicio' || document.hidden) return

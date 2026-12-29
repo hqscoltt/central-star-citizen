@@ -15,7 +15,7 @@ Depois de instalada, a Central procura versão nova ao abrir e a cada 2 horas, b
 - **Tradução:** instala, atualiza, desliga e remove a tradução do jogo com um clique.
 - **Missões:** lê o `Game.log` e mostra a missão que você pegou, o que falta fazer, os bugs que a RSI já reconheceu e o que resolveu para a sua org.
 - **Blueprints:** mostra qual missão dá o blueprint que você procura.
-- **Revisão:** deixa corrigir textos e dividir as correções com a org. A tradução com IA é opcional e usa a sua chave da API da Claude.
+- **Textos novos de patch:** quando a RSI lança texto que a tradução ainda não tem, a correção vem em uma atualização da Central.
 - **Notícias:** comunidade, guias para novatos, patch notes, vídeos e situação dos servidores, atualizados sozinhos.
 
 ## Dá banimento?

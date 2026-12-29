@@ -1,7 +1,7 @@
 {
   "name": "central-star-citizen",
-  "version": "1.1.1",
-  "description": "Tradução, revisão e guia de blueprints do Star Citizen em português",
+  "version": "1.2.0",
+  "description": "Tradução, notícias e guia de blueprints do Star Citizen em português",
   "author": "hqscoltt",
   "license": "MIT",
   "main": "src/main.js",
@@ -15,7 +15,6 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "electron-updater": "^6.8.11"
   },
   "build": {

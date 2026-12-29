@@ -32,6 +32,15 @@ function parseHub(html, now) {
   }).filter(Boolean)
 }
 
+/** Destaques, como na aba Community do launcher: campanhas e novidades grandes, sem os textos de rotina. */
+const ROUTINE = /^(\d+ from the community|q&a|this week|roadmap|behind the|jump point|traveler|inside|monthly|twitch|letter|introducing|subscriber|squadron 42 monthly|weekly)/i
+function highlights(list) {
+  const weight = (i) => /^alpha \d/i.test(i.title) ? 0 : /\b29\d\d\b/.test(i.title) ? 1 : 2
+  return [...new Map(list.map((i) => [i.id, i])).values()].filter((i) => / [-–] /.test(i.title) && !ROUTINE.test(i.title))
+    .sort((a, b) => weight(a) - weight(b)).slice(0, 10)
+    .map((i) => { const [title, ...rest] = i.title.split(/ [-–] /); return { ...i, title, body: i.body || rest.join(' - ') } })
+}
+
 const blocks = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1])
 const field = (xml, tag) => text((xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)) || [])[1])
 
@@ -92,7 +101,8 @@ function parseReleases(list) {
 
 const TEN_MIN = 10 * 6e4
 const SOURCES = {
-  comunidade: { every: TEN_MIN, get: async (f) => parseHub(await f(`${RSI}/en/comm-link`)) },
+  links: { every: TEN_MIN, get: async (f) => parseHub(await f(`${RSI}/en/comm-link`)) },
+  comunidade: { every: 3 * TEN_MIN, get: async (f) => highlights((await Promise.all(['', '?page=2', '?page=3'].map(async (p) => parseHub(await f(`${RSI}/en/comm-link${p}`))))).flat()) },
   patch: { every: TEN_MIN, get: async (f) => parseHub(await f(`${RSI}/patch-notes`)) },
   videos: { every: 3 * TEN_MIN, get: async (f) => parseYoutube(await f(YOUTUBE)) },
   status: { every: TEN_MIN, get: async (f) => parseStatus(await f('https://status.robertsspaceindustries.com/index.xml')) },
@@ -137,4 +147,4 @@ function safeUrl(url) {
   try { const u = new URL(url); return u.protocol === 'https:' && (HOSTS.test(u.hostname) || (u.hostname === 'github.com' && u.pathname.startsWith(`/${REPO}/`))) ? u.href : '' } catch { return '' }
 }
 
-module.exports = { News, parseHub, parseYoutube, parseStatus, parseGuides, parseReleases, ago, safeUrl, REPO }
+module.exports = { highlights, News, parseHub, parseYoutube, parseStatus, parseGuides, parseReleases, ago, safeUrl, REPO }

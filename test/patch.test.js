@@ -1,0 +1,26 @@
+const test = require('node:test'), assert = require('node:assert/strict'), zlib = require('zlib'), fs = require('fs'), os = require('os'), path = require('path')
+const { diffGame, isNew, fillMissing } = require('../src/patch'), { readTexts } = require('../src/p4k'), { highlights } = require('../src/news')
+const M = (o) => new Map(Object.entries(o))
+test('patch: só o novo e o mudado ficam pendentes, até o NX traduzir', () => {
+  const ch = diffGame(M({ a: 'A', b: 'B' }), M({ a: 'A', b: 'B2', c: 'C' }), M({ a: 'á', b: 'bê' }))
+  assert.deepEqual(ch, { b: 'bê', c: null })
+  assert.equal(isNew(ch, 'a', 'á'), false); assert.equal(isNew(ch, 'b', 'bê'), true); assert.equal(isNew(ch, 'b', 'bê novo'), false)
+  assert.equal(isNew(ch, 'c', undefined), true); assert.equal(isNew(ch, 'c', 'cê'), false)
+})
+test('patch: linha que falta entra com o português da RSI ou o inglês', () => {
+  const r = fillMissing('a=á\r\n', M({ a: 'á' }), M({ a: 'A', b: 'B', c: 'C' }), M({ b: 'bê' }))
+  assert.deepEqual(r, { text: 'a=á\r\nb=bê\r\nc=C\r\n', added: 2 }); assert.equal(fillMissing('a=á', M({ a: 'á' }), M({ a: 'A' })).text, 'a=á')
+})
+test('p4k: acha e abre o texto pedido', async () => {
+  const name = Buffer.from('Data\\x\\global.ini'), raw = Buffer.from('chave=olá'), data = zlib.zstdCompressSync(raw)
+  const lh = Buffer.alloc(30); lh.write('PK\x03\x04', 'latin1'); lh.writeUInt16LE(name.length, 26)
+  const x = Buffer.alloc(28); x.writeUInt16LE(1, 0); x.writeUInt16LE(24, 2); x.writeBigUInt64LE(BigInt(raw.length), 4); x.writeBigUInt64LE(BigInt(data.length), 12); x.writeBigUInt64LE(0n, 20)
+  const ch = Buffer.alloc(46); ch.write('PK\x01\x02', 'latin1'); ch.writeUInt16LE(100, 10); ch.fill(255, 20, 28); ch.writeUInt16LE(name.length, 28); ch.writeUInt16LE(28, 30); ch.fill(255, 42, 46)
+  const at = 30 + name.length + data.length, end = Buffer.alloc(22); end.write('PK\x05\x06', 'latin1'); end.writeUInt32LE(46 + name.length + 28, 12); end.writeUInt32LE(at, 16)
+  const f = path.join(os.tmpdir(), 'sc-p4k-' + process.pid); fs.writeFileSync(f, Buffer.concat([lh, name, data, ch, name, x, end]))
+  assert.deepEqual(await readTexts(f, ['data\\X\\global.ini', 'nao-existe']), { 'data\\X\\global.ini': 'chave=olá' }); fs.unlinkSync(f)
+})
+test('destaques: campanhas primeiro, rotina fora', () => {
+  const r = highlights(['Q&A: X - Y', 'Origin M60 - Still Fighting', 'Luminalia 2956 - Glow', 'Letter From', 'Alpha 5.0: New Horizons - The Future'].map((title, id) => ({ id, title, body: '' })))
+  assert.deepEqual(r.map((i) => i.title + '|' + i.body), ['Alpha 5.0: New Horizons|The Future', 'Luminalia 2956|Glow', 'Origin M60|Still Fighting'])
+})

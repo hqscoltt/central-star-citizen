@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('fs'), os = require('os'), path = require('path')
-const c = require('../src/core'), game = require('../src/game'), ai = require('../src/ai')
+const c = require('../src/core'), game = require('../src/game')
 
 test('revisão troca só a linha certa e preserva BOM, ",P" e CRLF', () => {
   const src = '\uFEFFa=1\r\nb,P=dois=2\r\nc=3'
@@ -52,22 +52,6 @@ test('blueprints saem da descrição da missão', () => {
   assert.deepEqual(r.items, [{ name: 'Arma A', missions: [0] }, { name: 'Arma B', missions: [0] }])
   assert.equal(r.missions[0].title, 'Ache [Ship]')
   assert.equal(r.missions[0].chance, 'Garantido')
-})
-
-test('resposta da IA: descarta id inventado e tradução sem código', () => {
-  const r = ai.checkReply([{ key: 'a', en: 'Hi %s' }, { key: 'b', en: 'Bye' }, { key: 'c', en: 'No' }],
-    { translations: [{ id: 'a', pt: 'Oi' }, { id: 'b', pt: 'Tchau' }, { id: 'zzz', pt: 'x' }] })
-  assert.deepEqual(r.ok, { b: 'Tchau' })
-  assert.deepEqual(r.rejected.map((x) => x.key).sort(), ['a', 'c'])
-})
-
-test('IA: pedido no formato certo e parada fora do normal vira erro', async () => {
-  let sent
-  const fake = (stop_reason) => ({ beta: { messages: { stream: (p) => { sent = p; return { finalMessage: async () => ({ stop_reason, usage: { input_tokens: 1, output_tokens: 2 }, content: [{ type: 'text', text: '{"translations":[{"id":"a","pt":"Oi"}]}' }] }) } } } } })
-  const r = await ai.translate('k', 'claude-opus-5-6', [{ key: 'a', en: 'Hi' }], fake('end_turn'))
-  assert.deepEqual(r.ok, { a: 'Oi' })
-  assert.equal(sent.model, 'claude-opus-5-6')
-  await assert.rejects(ai.translate('k', 'x', [{ key: 'a', en: 'Hi' }], fake('max_tokens')), /max_tokens/)
 })
 
 test('busca nos discos: acha jogo e launcher em pasta fora do comum', async () => {

@@ -1,4 +1,4 @@
-const { app, Notification, BrowserWindow, ipcMain, shell, dialog, clipboard, safeStorage } = require('electron')
+const { app, Notification, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { pathToFileURL } = require('url')
@@ -8,6 +8,9 @@ const missions = require('./missions')
 const { News, safeUrl } = require('./news')
 const { Bell } = require('./bell')
 const { createUpdater } = require('./updater')
+const { readTexts } = require('./p4k')
+const { fillMissing } = require('./patch')
+const extras = require('./extras.json') // textos traduzidos por nós, por cima da base do Nxzzin (tools/textos.js)
 
 // Permite testar sem tocar nos dados nem no jogo de verdade.
 // O caminho fixo também é lido pelo plugin do Star Translator.
@@ -27,7 +30,6 @@ const LINKS = {
   scmdb: 'https://scmdb.net/',
   nx: 'https://rentry.org/star-translator',
   apoiar: 'https://livepix.gg/nxzzin',
-  chave: 'https://platform.claude.com/settings/keys'
 }
 const VARIANTS = { PTBR: 'Padrão', FUNBR: 'Com humor' }
 
@@ -36,7 +38,7 @@ const file = (name) => path.join(app.getPath('userData'), name)
 const loadJson = (name, fallback) => { try { return { ...fallback, ...JSON.parse(fs.readFileSync(file(name), 'utf8')) } } catch { return fallback } }
 const saveJson = (name, data) => game.writeAtomic(file(name), JSON.stringify(data, null, 1))
 
-let settings, revisions, etags, reports, news, bell, updater
+let settings, etags, reports, news, bell, updater
 const tell = (what) => { if (win && !win.isDestroyed()) win.webContents.send('central', what) }
 
 function toast(title, body) {
@@ -110,11 +112,33 @@ function open(id, cache = file(`cache/${id}.ini`)) {
 }
 
 const getPt = (force) => fetchIni(remoteFolder('LIVE'), NX.map((b) => `${b}/Versions/${remoteFolder('LIVE')}/global.ini`), force)
-const getEn = (force) => fetchIni('english', [EN_URL], force)
+/** Inglês direto do jogo instalado; sem o jogo, a cópia pública. */
+async function getEn(force) {
+  await syncGame().catch(() => {})
+  return gameTexts.stamp && fs.existsSync(file('cache/jogo-en.ini')) ? open('jogo-en') : fetchIni('english', [EN_URL], force)
+}
+const getRsi = () => fs.existsSync(file('cache/jogo-pt.ini')) ? open('jogo-pt').map : new Map()
 
-/** Uma revisão só vale enquanto o texto em inglês for o mesmo de quando ela foi feita. */
-function validRevisions(en) {
-  return Object.fromEntries(Object.entries(revisions).filter(([k, r]) => en.get(k) === r.en))
+let gameTexts = { stamp: '' }, syncing
+/** Lê os textos do Data.p4k quando o jogo mudou de versão. Só leitura, e nunca com o jogo aberto. */
+function syncGame() {
+  return syncing ??= (async () => {
+    const p4k = settings.root && path.join(settings.root, 'LIVE', 'Data.p4k')
+    if (!p4k || !fs.existsSync(p4k)) return
+    const s = fs.statSync(p4k), stamp = `${s.size}:${Math.round(s.mtimeMs)}`
+    if (stamp === gameTexts.stamp || await game.isRunning()) return
+    const L = 'Data\\Localization\\', EN = `${L}english\\global.ini`, PT = `${L}portuguese_(brazil)\\global.ini`
+    const r = await readTexts(p4k, [EN, PT])
+    if (!r[EN] || !core.looksLikeTranslation(r[EN])) return
+    for (const [id, text] of [['jogo-en', r[EN]], ['jogo-pt', r[PT] || '']]) { game.writeAtomic(file(`cache/${id}.ini`), text); texts.delete(id) }
+    gameTexts = { stamp }
+    saveJson('textos-do-jogo.json', gameTexts)
+  })().finally(() => { syncing = null })
+}
+
+/** Um texto nosso só vale enquanto o inglês for o mesmo de quando ele foi traduzido. */
+function validExtras(en) {
+  return Object.fromEntries(Object.entries(extras).filter(([k, r]) => en.get(k) === r.en))
 }
 
 const channelOf = (name) => {
@@ -178,9 +202,14 @@ async function installOne(name, force) {
   const base = await fetchIni(folder, NX.map((b) => `${b}/Versions/${folder}/global.ini`), force)
   let text = base.text
   let applied = 0
-  if (Object.keys(revisions).length) {
+  if (name === 'LIVE') {
     const en = await getEn()
-    ;({ text, applied } = core.applyRevisions(text, validRevisions(en.map)))
+    // Só completa com os textos do próprio jogo: linha faltando aparece como código na tela.
+    if (gameTexts.stamp) text = fillMissing(text, base.map, en.map, getRsi()).text
+  }
+  if (Object.keys(extras).length) {
+    const en = await getEn()
+    ;({ text, applied } = core.applyRevisions(text, validExtras(en.map)))
   }
   game.install(c.dir, text)
   if (before && etags[folder].etag !== before && c.active) bell.push('traducao', etags[folder].etag, `Tradução nova no ${name}`, 'O Nxzzin atualizou os textos e a Central já colocou no jogo.')
@@ -217,19 +246,10 @@ async function state() {
     music: settings.music,
     volume: settings.volume,
     media: launcherMedia(),
-    model: settings.model,
-    models: require('./ai').MODELS,
-    hasKey: !!settings.key,
     want: settings.want,
     own: settings.own,
-    revisionCount: Object.keys(revisions).length,
     version: app.getVersion()
   }
-}
-
-function apiKey() {
-  if (!settings.key) throw new Error('Coloque sua chave da API da Claude em Ajustes para usar a IA.')
-  try { return safeStorage.decryptString(Buffer.from(settings.key, 'base64')) } catch { throw new Error('Não consegui ler a chave guardada. Coloque de novo em Ajustes.') }
 }
 
 const api = {
@@ -245,7 +265,7 @@ const api = {
   async uninstall({ channel }) {
     await mustBeClosed()
     const c = channelOf(channel)
-    const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Remover', 'Cancelar'], defaultId: 1, cancelId: 1, message: `Remover a tradução do ${c.name}?`, detail: 'O jogo volta para o inglês. Suas revisões continuam guardadas.' })
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Remover', 'Cancelar'], defaultId: 1, cancelId: 1, message: `Remover a tradução do ${c.name}?`, detail: 'O jogo volta para o inglês.' })
     if (r.response) return false
     game.uninstall(c.dir)
     return true
@@ -278,13 +298,7 @@ const api = {
     for (const k of ['autoUpdate', 'sounds', 'music']) if (typeof patch[k] === 'boolean') settings[k] = patch[k]
     if (Number.isFinite(patch.volume)) settings.volume = Math.min(100, Math.max(0, Math.round(patch.volume)))
     if (VARIANTS[patch.variant]) settings.variant = patch.variant
-    if (require('./ai').MODELS[patch.model]) settings.model = patch.model
     for (const k of ['want', 'own']) if (Array.isArray(patch[k])) settings[k] = patch[k].filter((x) => typeof x === 'string')
-    if (typeof patch.key === 'string') {
-      const key = patch.key.trim()
-      if (key && !safeStorage.isEncryptionAvailable()) throw new Error('O Windows não liberou a proteção de senhas, então não vou guardar a chave.')
-      settings.key = key ? safeStorage.encryptString(key).toString('base64') : ''
-    }
     saveJson('settings.json', settings)
   },
   async clearShaders() {
@@ -328,63 +342,17 @@ const api = {
     if (!reports[id].length) delete reports[id]
     saveJson('relatos.json', reports)
   },
-  async search({ query, filter }) {
-    const [pt, en] = await Promise.all([getPt(), getEn()])
-    const q = (query || '').trim().toLowerCase()
-    const rows = []
-    let total = 0
-    for (const [key, source] of en.map) {
-      const rev = Object.hasOwn(revisions, key) ? revisions[key] : null
-      const base = pt.map.get(key) ?? ''
-      if (filter === 'pendentes' && (rev || !core.isUntranslated(source, base))) continue
-      if (filter === 'revisadas' && !rev) continue
-      if (q && !key.toLowerCase().includes(q) && !source.toLowerCase().includes(q) && !(rev?.pt || base).toLowerCase().includes(q)) continue
-      total++
-      if (rows.length < 100) rows.push({ key, en: source, base, pt: rev ? rev.pt : base, by: rev?.by || '', stale: !!rev && rev.en !== source })
-    }
-    return { rows, total }
-  },
-  async saveRevision({ key, pt }) {
-    const en = (await getEn()).map.get(key)
-    if (en === undefined) throw new Error('Esse texto não existe mais no jogo.')
-    if (pt === null) delete revisions[key]
-    else {
-      if (!pt.trim()) throw new Error('A tradução está vazia.')
-      const missing = core.missingTokens(en, pt)
-      if (missing.length) throw new Error(`Faltam códigos que o jogo usa: ${missing.join('  ')}`)
-      revisions[key] = { en, pt: core.oneLine(pt), by: 'você' }
-    }
-    saveJson('revisoes.json', revisions)
-  },
-  async translate({ keys }) {
-    const en = (await getEn()).map
-    const items = keys.slice(0, 100).filter((k) => en.has(k)).map((key) => ({ key, en: en.get(key) }))
-    if (!items.length) throw new Error('Nenhum texto para traduzir.')
-    const r = await require('./ai').translate(apiKey(), settings.model, items)
-    for (const [key, pt] of Object.entries(r.ok)) revisions[key] = { en: en.get(key), pt, by: 'IA' }
-    saveJson('revisoes.json', revisions)
-    return { done: Object.keys(r.ok).length, rejected: r.rejected.length, usage: r.usage }
-  },
-  async exportRevisions() {
-    const r = await dialog.showSaveDialog(win, { defaultPath: 'central-star-citizen-org.json', filters: [{ name: 'Revisões e relatos', extensions: ['json'] }] })
+  async exportReports() {
+    const r = await dialog.showSaveDialog(win, { defaultPath: 'relatos-de-missao.json', filters: [{ name: 'Relatos de missão', extensions: ['json'] }] })
     if (r.canceled) return false
-    fs.writeFileSync(r.filePath, JSON.stringify({ revisoes: revisions, relatos: reports }, null, 1))
+    fs.writeFileSync(r.filePath, JSON.stringify({ relatos: reports }, null, 1))
     return true
   },
-  async importRevisions() {
-    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Revisões', extensions: ['json'] }] })
+  async importReports() {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Relatos de missão', extensions: ['json'] }] })
     if (r.canceled) return null
     let data
-    try { data = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')) } catch { throw new Error('Esse arquivo não é uma lista de revisões.') }
-    const en = (await getEn()).map
-    let added = 0, skipped = 0
-    for (const [key, v] of Object.entries(data?.revisoes || {})) {
-      const good = v && typeof v.pt === 'string' && v.pt.trim() && en.get(key) === v.en && !core.missingTokens(v.en, v.pt).length
-      if (!good || Object.hasOwn(revisions, key)) { skipped++; continue }
-      revisions[key] = { en: v.en, pt: core.oneLine(v.pt), by: 'importada' }
-      added++
-    }
-    saveJson('revisoes.json', revisions)
+    try { data = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')) } catch { throw new Error('Esse arquivo não é uma lista de relatos.') }
     let addedReports = 0
     for (const [id, list] of Object.entries(data?.relatos || {})) for (const r of Array.isArray(list) ? list : []) {
       if (typeof r?.problem !== 'string' || !r.problem.trim()) continue
@@ -394,7 +362,7 @@ const api = {
       addedReports++
     }
     saveJson('relatos.json', reports)
-    return { added, skipped, addedReports }
+    return { added: addedReports }
   },
   news() { return news.data },
   bell() { return { ...bell.state, update: updater.info, version: app.getVersion() } },
@@ -422,14 +390,14 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { win.restore(); win.focus() } })
   app.whenReady().then(() => {
-    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, model: 'claude-opus-5-6', key: '', want: [], own: [] })
-    revisions = loadJson('revisoes.json', {})
+    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [] })
     reports = loadJson('relatos.json', {})
     etags = loadJson('etags.json', {})
     if (process.env.CENTRAL_SC_ROOT) settings.root = process.env.CENTRAL_SC_ROOT
     app.setAppUserModelId('local.central-star-citizen')
     bell = new Bell(loadJson('avisos.json', {}), { save: (d) => saveJson('avisos.json', d), toast, changed: () => tell('sino') })
-    news = new News(loadJson('noticias.json', {}), { save: (d) => saveJson('noticias.json', d), onItems: (kind, list) => bell.feed(kind, list) })
+    news = new News(loadJson('noticias.json', {}), { save: (d) => saveJson('noticias.json', d), onItems: (kind, list) => { if (kind !== 'comunidade') bell.feed(kind === 'links' ? 'comunidade' : kind, list) } })
+    gameTexts = loadJson('textos-do-jogo.json', gameTexts)
     updater = createUpdater(() => tell('sino'))
     const refresh = async () => { if (await news.refresh()) tell('noticias') }
     // Mesmo ritmo do launcher: cerca de 10 minutos.

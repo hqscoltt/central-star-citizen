@@ -30,9 +30,10 @@ h1,h2,h3,h4,p { margin:0 }
 
 /* fundo e telas */
 main { position:relative; overflow:hidden }
-#bg { position:absolute; inset:0; overflow:hidden; background:radial-gradient(90% 70% at 72% 8%,#1e577b,transparent 70%),var(--s0) }
-#bg video { width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .5s linear } #bg video.on { opacity:1 }
-#bg::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgb(10 29 41/.88),rgb(10 29 41/.35) 45%,rgb(10 29 41/.25)),linear-gradient(transparent 20%,rgb(10 29 41/.9) 80%,var(--s0)); transition:background-color .35s }
+#bg { position:absolute; inset:0; overflow:hidden; background:var(--s0) }
+#bg { --wide:42.857vw } /* 21:9 preso no topo, como no launcher */
+#bg video,#bg .slide { position:absolute; inset:0 0 auto; width:100%; height:var(--wide); object-fit:cover; object-position:top; -webkit-mask-image:linear-gradient(to top,transparent 0,rgb(0 0 0/.03) 21%,rgb(0 0 0/.12) 35%,rgb(0 0 0/.25) 44.5%,rgb(0 0 0/.5) 55.4%,rgb(0 0 0/.75) 70%,#000 88%) } #bg video { opacity:0; transition:opacity .5s linear } #bg video.on { opacity:1 }
+#bg::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgb(10 29 41/.35),transparent 40%); transition:background-color .35s }
 #bg.dim::after { background-color:rgb(10 29 41/.86) }
 main > section { position:absolute; inset:0; overflow:auto; padding:34px 48px 48px; scrollbar-gutter:stable }
 main > section > * { max-width:1180px }
@@ -96,15 +97,17 @@ input[type=checkbox]:checked { background:var(--edge) } input[type=checkbox]:che
 .news { min-width:0; align-self:end }
 .newstabs { height:auto; gap:8px 26px; flex-wrap:wrap; margin-bottom:18px } .newstabs button { padding:6px 0 10px; font-size:17px; overflow:visible }
 .newstabs button::after { content:""; position:absolute; left:0; bottom:2px; height:2px; width:0; background:#fff; transition:width var(--t) var(--ease) } .newstabs button:hover::after,.newstabs button[aria-pressed=true]::after { width:100% } .newstabs button[aria-pressed=true] { color:#fff }
-.cards { display:flex; gap:20px; overflow-x:auto; padding-bottom:12px; margin-right:-48px; padding-right:48px; min-height:272px; align-items:flex-start }
-.card { flex:none; width:440px; height:260px; display:flex; padding:1px; border:0; background:var(--s4); clip-path:var(--cut); border-radius:8px; text-align:left; white-space:normal; font-weight:400; transition:background-color var(--t) var(--ease) }
-.card::before { display:none } .card:hover { background:var(--accent-hover) } .card.in { animation:up .35s var(--out) backwards; animation-delay:calc(var(--i)*.06s) }
-.card .box { flex:1; display:flex; background:var(--s0); clip-path:var(--cut); border-radius:7px; position:relative; overflow:hidden; transition:background-color var(--t) var(--ease) } .card:hover .box { background:var(--s1) }
+.cards { display:flex; gap:20px; overflow:auto hidden; height:306px; padding:20px 48px 12px 0; margin:-16px -48px 0 0; align-items:flex-start }
+.card { flex:none; width:440px; height:260px; display:flex; position:relative; padding:0; border:0; background:none; overflow:visible; border-radius:8px; text-align:left; white-space:normal; font-weight:400; --x:0; --y:0 }
+.card::before { display:none } .card::after { content:""; position:absolute; inset:0; z-index:0; background:var(--s4); clip-path:var(--cut); border-radius:8px; transition:background-color var(--t) var(--ease) } .card:hover::after { background:var(--accent-hover) } .card.in { animation:up .35s var(--out) backwards; animation-delay:calc(var(--i)*.06s) }
+.card .box { flex:1; display:flex; margin:1px; z-index:1; background:var(--s0); clip-path:var(--cut); border-radius:7px; position:relative; overflow:hidden; transition:background-color var(--t) var(--ease) } .card:hover .box { background:var(--s1) } .has-pic .txt { margin-right:52% }
 .card .txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; padding:22px 20px }
-.card img { width:52%; height:100%; object-fit:cover; background:var(--s2) }
+.card .pic { position:absolute; z-index:2; top:-14px; right:1px; bottom:1px; width:52%; filter:drop-shadow(0 6px 10px rgb(0 0 0/.45)); transform:perspective(800px) rotateY(calc(var(--x)*9deg)) rotateX(calc(var(--y)*-7deg)); transition:transform .25s var(--out) }
+.card .pic > span { position:absolute; inset:0; overflow:hidden; border-radius:7px 7px 0 0; clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%) }
+.card .pic img { position:absolute; inset:-5%; width:110%; height:110%; object-fit:cover; background:var(--s2); transform:translate(calc(var(--x)*-14px),calc(var(--y)*-10px)); transition:transform .25s var(--out) }
 .card .box::after { content:""; position:absolute; left:-20%; top:50%; width:150%; height:70px; opacity:0; pointer-events:none; background:linear-gradient(90deg,rgb(158 208 250/.6),transparent); transform:translate(-100%) rotate(-45deg) } .card:hover .box::after { animation:sweep .5s linear }
 .card b { font-size:18px; line-height:1.25; font-weight:600; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; flex:none } .card em { font-style:normal; margin-top:auto; color:var(--accent); font-weight:600 } .card small { font-size:13.5px; line-height:1.4; color:var(--soft); display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden } .card small.date { color:var(--muted); flex:none }
-.card.notes small:not(.date) { white-space:pre-line; -webkit-line-clamp:7 }
+.card.notes small:not(.date) { white-space:pre-line; -webkit-line-clamp:6 }
 
 /* sininho */
 #bell { display:grid; place-items:center; overflow:visible; padding:0 10px } #badge { position:absolute; top:9px; right:0; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--accent); color:#04121c; font-size:11px; line-height:18px; font-weight:700; animation:pop .3s cubic-bezier(.4,1.75,.3,1) }
@@ -144,7 +147,7 @@ ol.note { padding-left:22px } ol li { margin-bottom:6px }
 #vol { display:flex; align-items:center; gap:4px; margin-left:-18px } #mute { background:none; border:0; padding:6px; color:var(--accent); display:grid } #mute::before { display:none } #mute:hover { color:var(--accent-hover) } #mute .cross,#mute[aria-pressed=true] .waves { display:none } #mute[aria-pressed=true] .cross { display:inline }
 #volume { -webkit-app-region:no-drag; appearance:none; width:80px; height:16px; padding:0; border:0; cursor:pointer; background:linear-gradient(90deg,var(--accent) var(--v),var(--s4) var(--v)) center/100% 4px no-repeat } #volume::-webkit-slider-thumb { appearance:none; width:12px; height:12px; border-radius:50%; background:var(--accent); opacity:0; transition:opacity var(--t) } #volume:hover::-webkit-slider-thumb,#volume:focus-visible::-webkit-slider-thumb { opacity:1 }
 @media (max-width:1040px) { .top { gap:16px } #volume { width:56px } .tabs button { padding:0 8px } }
-#bg .slide { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 1.6s linear; animation:drift 18s linear forwards } #bg .slide.on { opacity:1 } #bg.dim .slide { animation-play-state:paused }
-@keyframes drift { from { transform:scale(1.03) } to { transform:scale(1.14) translate(-1.2%,-1%) } }
+#bg .slide { opacity:0; transform-origin:top; transition:opacity 1.6s linear; animation:drift 18s linear forwards } #bg .slide.on { opacity:1 } #bg.dim .slide { animation-play-state:paused }
+@keyframes drift { from { transform:scale(1.01) } to { transform:scale(1.1) } }
 @media (prefers-reduced-motion:reduce) { #bg .slide { animation:none } }
 .cards { cursor:grab; user-select:none } .cards .card { cursor:inherit } .cards .card em { cursor:pointer } .cards.dragging { cursor:grabbing } .cards.dragging .card { pointer-events:none }

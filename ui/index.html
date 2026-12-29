@@ -27,7 +27,6 @@
     <button data-tab="inicio" aria-current="page">Início</button>
     <button data-tab="missoes">Missões</button>
     <button data-tab="blueprints">Blueprints</button>
-    <button data-tab="revisao">Revisão</button>
     <span id="ink"></span>
   </nav>
   <div id="gear" class="tabs">
@@ -45,6 +44,7 @@
       <div class="tabs newstabs" role="group" aria-label="Notícias">
         <button data-news="comunidade" aria-pressed="true">Comunidade</button>
         <button data-news="novatos">Novos cidadãos</button>
+        <button data-news="links">Comm-Links</button>
         <button data-news="patch">Patch notes</button>
         <button data-news="videos">Vídeos</button>
         <button data-news="central">Central</button>
@@ -59,7 +59,7 @@
   </section>
 
   <section id="missoes" hidden>
-    <header><h2>Suas missões</h2><div class="row"><button data-link="issueCouncil">Issue Council</button><button data-link="spectrum">Fórum oficial</button></div></header>
+    <header><h2>Suas missões</h2><div class="row"><button id="repImport">Importar relatos</button><button id="repExport">Exportar relatos</button><button data-link="issueCouncil">Issue Council</button><button data-link="spectrum">Fórum oficial</button></div></header>
     <p class="count" id="misStatus" role="status"></p>
     <div id="misList"></div>
     <h3>Bugs de missão que a RSI já reconheceu</h3>
@@ -83,16 +83,6 @@
     <div id="bpList" class="list"></div>
   </section>
 
-  <section id="revisao" hidden>
-    <header><h2>Revisão dos textos</h2><div class="row"><button id="revImport">Importar</button><button id="revExport">Exportar</button></div></header>
-    <p class="note">Corrija o que ficou em inglês ou estranho. Suas revisões entram no jogo quando você reinstala a tradução.</p>
-    <div class="row"><input id="revSearch" type="search" placeholder="Texto em inglês, português ou código" aria-label="Buscar texto">
-      <select id="revFilter" aria-label="Mostrar"><option value="pendentes">Ainda em inglês</option><option value="revisadas">Revisadas</option><option value="">Todos</option></select>
-      <button id="revAi">Traduzir a lista com IA</button><button class="main" id="revApply">Aplicar no jogo</button></div>
-    <p class="count" id="revCount" role="status"></p>
-    <div id="revList" class="list"></div>
-  </section>
-
   <section id="ajustes" hidden>
     <header><h2>Ajustes</h2></header>
     <div class="field"><span>Pasta do jogo</span><code id="root"></code><button id="findGame">Procurar sozinho</button><button id="pickRoot">Escolher pasta</button></div>
@@ -101,10 +91,6 @@
     <div class="field"><span>Shaders</span><span class="grow muted">Limpar ajuda quando o jogo trava ou mostra gráficos quebrados depois de um patch.</span><button id="shaders">Limpar shaders</button></div>
     <div class="field"><label for="music">Música</label><input type="checkbox" id="music"><span class="grow muted">As mesmas do RSI Launcher, se ele estiver neste PC. Ela para quando você sai da janela da Central.</span></div>
     <div class="field"><label for="sounds">Sons dos botões</label><input type="checkbox" id="sounds"><span class="grow muted">O barulho ao passar o mouse e ao clicar.</span></div>
-    <h3>Tradução com IA</h3>
-    <p class="note">Opcional. Usa a API da Claude, cobrada na sua conta conforme o uso. A chave fica protegida pelo Windows neste PC.</p>
-    <div class="field"><label for="key">Chave da API</label><input id="key" type="password" autocomplete="off" class="grow"><button id="saveKey">Salvar</button><button class="link" data-link="chave">Criar chave</button></div>
-    <div class="field"><label for="model">Modelo</label><select id="model"></select></div>
     <p class="count" id="version"></p>
     <p class="count">Este é um programa de fãs, não oficial, sem ligação com o grupo Cloud Imperium. O conteúdo que não foi feito pelos autores ou usuários pertence aos seus donos.</p>
   </section>
