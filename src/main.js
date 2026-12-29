@@ -10,6 +10,7 @@ const { Bell } = require('./bell')
 const { createUpdater } = require('./updater')
 const { readTexts } = require('./p4k')
 const { fillMissing } = require('./patch')
+const { Panel, CORNERS, SHORTCUT } = require('./panel')
 const extras = require('./extras.json') // textos traduzidos por nós, por cima da base do Nxzzin (tools/textos.js)
 
 // Permite testar sem tocar nos dados nem no jogo de verdade.
@@ -38,7 +39,7 @@ const file = (name) => path.join(app.getPath('userData'), name)
 const loadJson = (name, fallback) => { try { return { ...fallback, ...JSON.parse(fs.readFileSync(file(name), 'utf8')) } } catch { return fallback } }
 const saveJson = (name, data) => game.writeAtomic(file(name), JSON.stringify(data, null, 1))
 
-let settings, etags, reports, news, bell, updater
+let settings, etags, reports, news, bell, updater, panel
 const tell = (what) => { if (win && !win.isDestroyed()) win.webContents.send('central', what) }
 
 function toast(title, body) {
@@ -152,10 +153,13 @@ async function mustBeClosed() {
 }
 
 // ---------- missões ----------
-let reader, titles, titleMaps, issues = { list: [], at: 0 }
+let reader, titles, titleMaps, titlesAt = 0, issues = { list: [], at: 0 }
 
 async function loadTitles() {
+  // A tela e o painel pedem a cada 3 segundos: só confere no servidor de 10 em 10 minutos.
+  if (titleMaps && Date.now() - titlesAt < 10 * 60000) return
   const [pt, en] = await Promise.all([getPt(), getEn()])
+  titlesAt = Date.now()
   if (titleMaps?.pt === pt.map && titleMaps?.en === en.map) return
   titleMaps = { pt: pt.map, en: en.map }
   titles = new missions.TitleIndex(pt.map, en.map)
@@ -212,6 +216,7 @@ async function installOne(name, force) {
     ;({ text, applied } = core.applyRevisions(text, validExtras(en.map)))
   }
   game.install(c.dir, text)
+  titlesAt = 0
   if (before && etags[folder].etag !== before && c.active) bell.push('traducao', etags[folder].etag, `Tradução nova no ${name}`, 'O Nxzzin atualizou os textos e a Central já colocou no jogo.')
   return { name, applied, lines: base.map.size, offline: !!base.offline }
 }
@@ -245,6 +250,9 @@ async function state() {
     sounds: settings.sounds,
     music: settings.music,
     volume: settings.volume,
+    panel: settings.panel,
+    panelCorner: settings.panelCorner,
+    corners: CORNERS,
     media: launcherMedia(),
     want: settings.want,
     own: settings.own,
@@ -297,7 +305,7 @@ const api = {
   saveSettings(patch) {
     for (const k of ['autoUpdate', 'sounds', 'music']) if (typeof patch[k] === 'boolean') settings[k] = patch[k]
     if (Number.isFinite(patch.volume)) settings.volume = Math.min(100, Math.max(0, Math.round(patch.volume)))
-    if (VARIANTS[patch.variant]) settings.variant = patch.variant
+    if (VARIANTS[patch.variant]) { settings.variant = patch.variant; titlesAt = 0 }
     for (const k of ['want', 'own']) if (Array.isArray(patch[k])) settings[k] = patch[k].filter((x) => typeof x === 'string')
     saveJson('settings.json', settings)
   },
@@ -325,10 +333,20 @@ const api = {
     return {
       found,
       channel: logs[0]?.c.name || '',
+      live: !!logs.length && Date.now() - logs[0].time < 60000,
       shard: found ? reader.log.shard : '',
       missions: found ? reader.log.list().slice(0, 60).map((m) => ({ ...m, ...(m.title ? describe(m.title) : { id: '', text: '', info: null, blueprints: [], issues: [], reports: [] }), logId: m.id })) : [],
       issues: issues.list, issuesUpdated: issues.updated || '', issuesFailed: !!issues.failed
     }
+  },
+  /** Liga, desliga ou muda de canto o painel por cima do jogo. */
+  panel({ on, corner }) {
+    if (typeof on === 'boolean') settings.panel = on
+    if (CORNERS[corner]) settings.panelCorner = corner
+    saveJson('settings.json', settings)
+    panel.set({ on: settings.panel, corner: settings.panelCorner })
+    panel.test()
+    if (settings.panel && !panel.free) throw new Error(`O painel está ligado, mas outro programa já usa o atalho ${SHORTCUT.replace('Control', 'Ctrl').replace('+', ' + ')}.`)
   },
   addReport({ id, problem, fix }) {
     if (typeof id !== 'string' || !id || !String(problem || '').trim()) throw new Error('Escreva o que aconteceu na missão.')
@@ -390,7 +408,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { win.restore(); win.focus() } })
   app.whenReady().then(() => {
-    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [] })
+    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [], panel: false, panelCorner: 'cima-direita' })
     reports = loadJson('relatos.json', {})
     etags = loadJson('etags.json', {})
     if (process.env.CENTRAL_SC_ROOT) settings.root = process.env.CENTRAL_SC_ROOT
@@ -414,6 +432,10 @@ else {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (ev) => ev.preventDefault())
     win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'))
+    panel = new Panel({ read: () => api.missions() })
+    // Fechar a Central fecha o painel junto.
+    win.on('closed', () => panel.set({ on: false }))
+    if (settings.panel) panel.set({ on: true, corner: settings.panelCorner })
   })
   app.on('window-all-closed', () => app.quit())
 }

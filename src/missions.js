@@ -33,7 +33,7 @@ function buildLabels(...maps) {
 }
 
 class MissionLog {
-  constructor(labels) { this.labels = labels; this.reset() }
+  constructor(labels) { this.labels = labels; this.turn = 0; this.reset() }
   reset() { this.missions = new Map(); this.shard = ''; this.known = 0 }
 
   get(id, title, at) {
@@ -68,6 +68,8 @@ class MissionLog {
     const id = m[2]
     const rest = strip(text.slice(found[0].length)).replace(/\s*:\s*$/, '')
     const event = found[1]
+    // A última missão com novidade é a que aparece no painel.
+    if (event === 'accepted' || event.startsWith('obj')) this.get(id, '', at).touched = ++this.turn
     if (event === 'accepted') { const x = this.get(id, rest, at); x.title = rest || x.title; x.state = 'active' }
     else if (event.startsWith('obj')) {
       const mission = this.get(id, '', at)

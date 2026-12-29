@@ -30,7 +30,8 @@ async function refresh() {
   $('root').textContent = st.root || 'não encontrada'
   $('auto').checked = st.autoUpdate
   $('sounds').checked = st.sounds; $('music').checked = st.music; $('volume').value = st.volume
-  for (const [id, opts, val] of [['variant', st.variants, st.variant]]) {
+  $('painel').checked = st.panel; $('canto').disabled = $('verPainel').disabled = !st.panel
+  for (const [id, opts, val] of [['variant', st.variants, st.variant], ['canto', st.corners, st.panelCorner]]) {
     $(id).replaceChildren(...Object.entries(opts).map(([value, text]) => el('option', { value, textContent: text })))
     $(id).value = val
   }
@@ -185,6 +186,9 @@ on('scmdbCopy', async () => { await api('copyScmdb'); toast('Link copiado. No SC
 on('pickRoot', async () => { await api('pickRoot'); await refresh() })
 on('findGame', async () => { const root = await api('findGame'); await refresh(); toast(root ? 'Jogo encontrado.' : 'Não achei o Star Citizen nos discos deste PC.', !root) }, 'Procurando...')
 on('shaders', async () => { const r = await api('clearShaders'); if (!r.canceled) toast(r.failed ? 'Alguns shaders estavam em uso. Feche o jogo e tente de novo.' : r.removed ? 'Shaders limpos.' : 'Não havia shaders para limpar.', !!r.failed) })
+$('painel').onchange = () => run(null, async () => { try { await api('panel', { on: $('painel').checked }) } finally { await refresh() } })
+$('canto').onchange = () => run(null, () => api('panel', { corner: $('canto').value }))
+on('verPainel', () => api('panel', {}))
 $('auto').onchange = () => run(null, () => api('saveSettings', { autoUpdate: $('auto').checked }))
 $('variant').onchange = () => run(null, async () => { await api('saveSettings', { variant: $('variant').value }); bp = null; await refresh(); toast('Clique em Atualizar na tela Início para trocar.') })
 document.querySelectorAll('[data-link]').forEach((b) => { b.onclick = () => run(b, () => api('openLink', { id: b.dataset.link })) })
