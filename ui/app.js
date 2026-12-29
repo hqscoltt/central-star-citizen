@@ -200,7 +200,11 @@ function when(t) {
   return m < 2 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : m < 2880 ? 'ontem' : m < 43200 ? `há ${Math.round(m / 1440)} dias` : new Date(t).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 }
 
+let redraw = false
 function drawNews(anim) {
+  // Trocar os cartões no meio de um clique ou arrasto perderia o clique: espera soltar.
+  if (drag) { redraw = true; return }
+  stopMove()
   const list = news[newsTab] || []
   if (!list.length) {
     $('cards').replaceChildren(el('p', { className: 'note', textContent: newsTab === 'central' ? 'As novidades de cada versão da Central aparecem aqui.' : 'Carregando. Se demorar, confira a internet.' }))
@@ -231,43 +235,54 @@ document.querySelectorAll('[data-news]').forEach((b) => {
     drawNews(true)
   }
 })
-$('cards').addEventListener('wheel', (e) => { cancelAnimationFrame(glide); if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('cards').scrollLeft += e.deltaY; e.preventDefault() } }, { passive: false })
+// Um só laço move a lista, na taxa do monitor: a posição persegue o alvo do mouse, da roda ou do impulso ao soltar.
+let drag = null, glide = 0, pos = 0, goal = 0, lag = 40
+function moveTo(x, ms) {
+  const c = $('cards')
+  if (!glide) pos = c.scrollLeft
+  goal = Math.max(0, Math.min(c.scrollWidth - c.clientWidth, x)); lag = calm ? 0 : ms
+  if (glide) return
+  let then = performance.now()
+  const step = (now) => {
+    const dt = Math.max(0, Math.min(40, now - then)); then = now
+    pos = lag ? pos + (goal - pos) * (1 - Math.exp(-dt / lag)) : goal
+    if (Math.abs(goal - pos) < 0.4) pos = goal
+    c.scrollLeft = pos
+    glide = pos !== goal || drag?.moved ? requestAnimationFrame(step) : 0
+  }
+  glide = requestAnimationFrame(step)
+}
+function stopMove() { cancelAnimationFrame(glide); glide = 0 }
+$('cards').addEventListener('wheel', (e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { moveTo((glide ? goal : $('cards').scrollLeft) + e.deltaY, 70); e.preventDefault() } else stopMove() }, { passive: false })
 
 // Clicar e arrastar para o lado, com um deslize ao soltar.
-let drag = null, glide = 0
 $('cards').addEventListener('pointerdown', (e) => {
-  cancelAnimationFrame(glide)
+  stopMove()
   if (e.button === 0 && e.pointerType === 'mouse') drag = { x: e.clientX, left: $('cards').scrollLeft, last: e.clientX, at: e.timeStamp, v: 0, moved: false }
 })
 $('cards').addEventListener('pointermove', (e) => {
   if (!drag) return
   if (!drag.moved) {
     if (Math.abs(e.clientX - drag.x) < 6) return
-    drag.moved = true
+    drag.moved = true; drag.x = e.clientX
     $('cards').setPointerCapture(e.pointerId)
     $('cards').classList.add('dragging')
   }
   const dt = Math.max(1, e.timeStamp - drag.at)
   drag.v = 0.7 * ((drag.last - e.clientX) / dt) + 0.3 * drag.v
   drag.last = e.clientX; drag.at = e.timeStamp
-  $('cards').scrollLeft = drag.left + drag.x - e.clientX
+  moveTo(drag.left + drag.x - e.clientX, 28)
 })
 function endDrag(e) {
   const d = drag
   drag = null
+  if (redraw) { redraw = false; setTimeout(drawNews, 0) }
   if (!d?.moved) return
   // Quem arrastou não quis abrir o cartão.
   const stop = (c) => { c.preventDefault(); c.stopPropagation() }
   $('cards').addEventListener('click', stop, { capture: true, once: true })
   setTimeout(() => { $('cards').removeEventListener('click', stop, true); $('cards').classList.remove('dragging') }, 0)
-  if (calm || e.type !== 'pointerup' || e.timeStamp - d.at > 80) return
-  let v = d.v, then = performance.now(), pos = $('cards').scrollLeft
-  const step = (now) => {
-    const dt = Math.min(40, now - then); then = now
-    pos += v * dt; v *= 0.995 ** dt; $('cards').scrollLeft = pos
-    if (Math.abs(v) > 0.03) glide = requestAnimationFrame(step)
-  }
-  glide = requestAnimationFrame(step)
+  if (e.type === 'pointerup' && e.timeStamp - d.at <= 80 && !calm) moveTo(goal + d.v * 260, 260)
 }
 $('cards').addEventListener('pointerup', endDrag)
 $('cards').addEventListener('pointercancel', endDrag)
