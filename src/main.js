@@ -10,7 +10,8 @@ const { Bell } = require('./bell')
 const { createUpdater } = require('./updater')
 const { readTexts } = require('./p4k')
 const { fillMissing } = require('./patch')
-const { Panel, CORNERS, SHORTCUT } = require('./panel')
+const { Panel, keyName, SHORTCUT } = require('./panel')
+const { Translator } = require('./translate')
 const extras = require('./extras.json') // textos traduzidos por nós, por cima da base do Nxzzin (tools/textos.js)
 
 // Permite testar sem tocar nos dados nem no jogo de verdade.
@@ -153,7 +154,7 @@ async function mustBeClosed() {
 }
 
 // ---------- missões ----------
-let reader, titles, titleMaps, titlesAt = 0, issues = { list: [], at: 0 }
+let reader, titles, titleMaps, translator, titlesAt = 0, issues = { list: [], at: 0 }
 
 async function loadTitles() {
   // A tela e o painel pedem a cada 3 segundos: só confere no servidor de 10 em 10 minutos.
@@ -162,8 +163,11 @@ async function loadTitles() {
   titlesAt = Date.now()
   if (titleMaps?.pt === pt.map && titleMaps?.en === en.map) return
   titleMaps = { pt: pt.map, en: en.map }
-  titles = new missions.TitleIndex(pt.map, en.map)
-  reader = new missions.LogReader(new missions.MissionLog(missions.buildLabels(pt.map, en.map)))
+  // O português da própria RSI também conta: a pessoa pode jogar com ele.
+  const rsi = getRsi()
+  titles = new missions.TitleIndex(pt.map, en.map, rsi)
+  translator = null
+  reader = new missions.LogReader(new missions.MissionLog(missions.buildLabels(pt.map, en.map, rsi)))
 }
 
 async function loadIssues() {
@@ -178,19 +182,26 @@ async function loadIssues() {
   } catch { issues.failed = true }
 }
 
+/** Quem joga em inglês vê a missão em português aqui e na sobreposição. */
+function inPortuguese(m) {
+  if (!m.en && !m.objectives.some((o) => o.en)) return m
+  translator ??= new Translator(titleMaps.pt, titleMaps.en)
+  return { ...m, title: m.en ? translator.text(m.title) : m.title, objectives: m.objectives.map((o) => o.en ? { ...o, text: translator.text(o.text) } : o) }
+}
+
 function describe(title) {
   const { pt, en } = titleMaps
   const keys = titles.find(title)
   const descKey = keys.map((k) => missions.descriptionKey(k, pt)).find(Boolean)
   const id = keys.length ? missions.strip(en.get(keys[0]) || title) : title
   const english = [...new Set(keys.map((k) => en.get(k) || ''))].map(missions.strip)
-  let text = descKey ? pt.get(descKey) : ''
+  const text = descKey ? pt.get(descKey) : ''
+  const facts = missions.missionFacts(text)
   const cut = text.search(/<EM3>POTENCIAIS BLUEPRINTS<\/EM3>/i)
   const bp = cut >= 0 ? core.extractBlueprints(new Map([[descKey, text]])) : null
-  if (cut >= 0) text = text.slice(0, cut)
   return {
     id,
-    text: text.replace(/<\/?\w+>/g, '').replace(/~\w+\(([^)|]*)[^)]*\)/g, '[$1]').replace(/\\n/g, '\n').trim(),
+    ...facts,
     info: bp ? bp.missions[0] : null,
     blueprints: bp ? bp.items.map((i) => i.name) : [],
     issues: missions.matchIssues(issues.list, english),
@@ -251,8 +262,9 @@ async function state() {
     music: settings.music,
     volume: settings.volume,
     panel: settings.panel,
-    panelCorner: settings.panelCorner,
-    corners: CORNERS,
+    panelOpacity: settings.panelOpacity,
+    panelEdit: panel.edit,
+    panelKey: keyName(panel.shortcut),
     media: launcherMedia(),
     want: settings.want,
     own: settings.own,
@@ -335,18 +347,23 @@ const api = {
       channel: logs[0]?.c.name || '',
       live: !!logs.length && Date.now() - logs[0].time < 60000,
       shard: found ? reader.log.shard : '',
-      missions: found ? reader.log.list().slice(0, 60).map((m) => ({ ...m, ...(m.title ? describe(m.title) : { id: '', text: '', info: null, blueprints: [], issues: [], reports: [] }), logId: m.id })) : [],
+      missions: found ? reader.log.list().slice(0, 60).map((m) => ({ ...inPortuguese(m), ...(m.title ? describe(m.title) : { id: '', brief: [], levels: [], type: '', hostiles: '', allies: '', info: null, blueprints: [], issues: [], reports: [] }), logId: m.id })) : [],
       issues: issues.list, issuesUpdated: issues.updated || '', issuesFailed: !!issues.failed
     }
   },
-  /** Liga, desliga ou muda de canto o painel por cima do jogo. */
-  panel({ on, corner }) {
+  /** Liga, desliga e ajusta a sobreposição. */
+  panel({ on, opacity, edit, reset, shortcut }) {
+    if (typeof shortcut === 'string') {
+      if (!panel.setShortcut(shortcut)) throw new Error('Esse atalho não dá: outro programa já usa, ou falta Ctrl ou Alt. Continua o anterior.')
+      settings.panelKey = shortcut
+    }
     if (typeof on === 'boolean') settings.panel = on
-    if (CORNERS[corner]) settings.panelCorner = corner
+    if (Number.isFinite(opacity)) settings.panelOpacity = Math.min(100, Math.max(0, Math.round(opacity)))
+    if (reset) settings.panelBox = null
     saveJson('settings.json', settings)
-    panel.set({ on: settings.panel, corner: settings.panelCorner })
+    panel.set({ on: settings.panel, opacity: settings.panelOpacity, box: settings.panelBox, edit })
     panel.test()
-    if (settings.panel && !panel.free) throw new Error(`O painel está ligado, mas outro programa já usa o atalho ${SHORTCUT.replace('Control', 'Ctrl').replace('+', ' + ')}.`)
+    if (on && settings.panel && !panel.free) throw new Error(`O painel está ligado, mas outro programa já usa o atalho ${keyName(panel.shortcut)}. Troque o atalho nos Ajustes.`)
   },
   addReport({ id, problem, fix }) {
     if (typeof id !== 'string' || !id || !String(problem || '').trim()) throw new Error('Escreva o que aconteceu na missão.')
@@ -408,7 +425,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { win.restore(); win.focus() } })
   app.whenReady().then(() => {
-    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [], panel: false, panelCorner: 'cima-direita' })
+    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [], panel: false, panelOpacity: 82, panelBox: null, panelKey: SHORTCUT })
     reports = loadJson('relatos.json', {})
     etags = loadJson('etags.json', {})
     if (process.env.CENTRAL_SC_ROOT) settings.root = process.env.CENTRAL_SC_ROOT
@@ -432,10 +449,11 @@ else {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (ev) => ev.preventDefault())
     win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'))
-    panel = new Panel({ read: () => api.missions() })
+    panel = new Panel({ read: () => api.missions(), saveBox: (box) => { settings.panelBox = box; saveJson('settings.json', settings) }, changed: () => tell('jogo') })
     // Fechar a Central fecha o painel junto.
     win.on('closed', () => panel.set({ on: false }))
-    if (settings.panel) panel.set({ on: true, corner: settings.panelCorner })
+    panel.setShortcut(settings.panelKey)
+    if (settings.panel) panel.set({ on: true, opacity: settings.panelOpacity, box: settings.panelBox })
   })
   app.on('window-all-closed', () => app.quit())
 }

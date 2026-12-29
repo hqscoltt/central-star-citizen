@@ -23,6 +23,7 @@ async function run(btn, fn, busy) {
   }
 }
 const on = (id, fn, busy) => $(id).addEventListener('click', () => run($(id), fn, busy))
+const debounce = (fn, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms) } }
 
 async function refresh() {
   st = await api('state')
@@ -30,8 +31,8 @@ async function refresh() {
   $('root').textContent = st.root || 'não encontrada'
   $('auto').checked = st.autoUpdate
   $('sounds').checked = st.sounds; $('music').checked = st.music; $('volume').value = st.volume
-  $('painel').checked = st.panel; $('canto').disabled = $('verPainel').disabled = !st.panel
-  for (const [id, opts, val] of [['variant', st.variants, st.variant], ['canto', st.corners, st.panelCorner]]) {
+  drawPanel()
+  for (const [id, opts, val] of [['variant', st.variants, st.variant]]) {
     $(id).replaceChildren(...Object.entries(opts).map(([value, text]) => el('option', { value, textContent: text })))
     $(id).value = val
   }
@@ -138,40 +139,97 @@ function issueBox(i) {
 async function loadMissions() {
   clearTimeout(misTimer)
   if ($('missoes').hidden) return
-  if (!misLast) $('misStatus').textContent = 'Lendo o log do jogo...'
+  if (!misLast) $('misStatus').lastElementChild.textContent = 'Lendo o log do jogo...'
   try {
     const r = await api('missions')
     const now = JSON.stringify(r)
     // Só redesenha quando algo mudou e ninguém está escrevendo um relato.
-    if (now !== misLast && !$('misList').contains(document.activeElement)) { misLast = now; drawMissions(r) }
-  } catch (e) { $('misStatus').textContent = e.message }
+    if (now !== misLast && !$('misList').querySelector('form')?.contains(document.activeElement)) { misLast = now; drawMissions(r) }
+  } catch (e) { $('misStatus').lastElementChild.textContent = e.message }
   misTimer = setTimeout(loadMissions, 3000)
 }
 
-function drawMissions(r) {
-  $('misStatus').textContent = !r.found ? 'Ainda não há log do jogo. Entre no Star Citizen e aceite uma missão: ela aparece aqui sozinha.'
-    : `${r.missions.length ? `${r.missions.filter((m) => m.state === 'active').length} em andamento nesta sessão` : 'Nenhuma missão aceita nesta sessão'} (${r.channel}).${r.shard ? ` Servidor: ${r.shard}` : ''}`
-  $('misList').replaceChildren(...r.missions.map((m) => {
-    const objectives = el('ul', {}, ...m.objectives.map((o) => el('li', { className: o.state === 'new' ? '' : 'done', textContent: `${OBJ[o.state]}: ${o.text}` })))
-    const problem = el('textarea', { placeholder: 'O que aconteceu? Ex.: o alvo não apareceu' }), fix = el('input', { placeholder: 'O que resolveu? Ex.: trocar de servidor' })
-    problem.setAttribute('aria-label', 'O que aconteceu'); fix.setAttribute('aria-label', 'O que resolveu')
-    const send = el('button', { textContent: 'Salvar relato', type: 'submit' })
-    const form = el('form', {}, problem, fix, send)
-    form.onsubmit = (e) => { e.preventDefault(); run(send, async () => { await api('addReport', { id: m.id, problem: problem.value, fix: fix.value }); document.activeElement.blur(); misLast = ''; toast('Relato salvo. Ele aparece sempre que você pegar essa missão.'); await loadMissions() }) }
-    return el('div', { className: 'item mission' },
-      el('div', { className: 'row' }, el('h4', { textContent: m.title || 'Missão sem nome no log' }), el('span', { className: m.state === 'complete' ? 'ok' : m.state === 'failed' ? 'bad' : '', textContent: STATES[m.state] })),
-      ...m.issues.map(issueBox),
-      ...m.reports.map((x, index) => {
-        const del = el('button', { className: 'link', textContent: 'Apagar' })
-        del.onclick = () => run(del, async () => { await api('deleteReport', { id: m.id, index }); del.blur(); misLast = ''; await loadMissions() })
-        return el('div', { className: 'warn' }, el('b', { textContent: `Relato da org (${x.date})` }), `\n${x.problem}${x.fix ? `\nO que resolveu: ${x.fix}` : ''}\n`, del)
-      }),
-      m.objectives.length ? objectives : '',
-      m.info ? el('p', { className: 'count', textContent: [m.info.type, m.info.difficulty, m.info.hostiles && `Hostis: ${m.info.hostiles}`].filter(Boolean).join('. ') }) : '',
-      m.blueprints.length ? el('p', { textContent: `Pode dar blueprint (${m.info.chance || 'chance não informada'}): ${m.blueprints.join(', ')}` }) : '',
-      m.text ? el('details', {}, el('summary', { textContent: 'O que a missão pede' }), el('p', { className: 'brief', textContent: m.text })) : '',
-      m.id ? el('details', {}, el('summary', { textContent: 'Deu problema? Registrar' }), form) : '')
+let misPick = '', misShown = '', misBefore = new Map()
+const svg = (tag, at, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); e.append(...kids); return e }
+const progress = (m) => { const all = m.objectives.filter((o) => o.state !== 'withdrawn'); return { done: all.filter((o) => o.state === 'complete').length, all: all.length } }
+const cleanTitle = (t) => t.replace(/\s*\[[^\]]*\b(?:XP|BP)\b[^\]]*\]/g, '').trim() || 'Missão sem nome no log'
+const rewardTags = (t) => [...t.matchAll(/\[([^\]]*\b(?:XP|BP)\b[^\]]*)\]/g)].map(([, x]) => x === 'BP' ? 'Blueprint' : /^BP\?$/.test(x) ? 'Talvez blueprint' : x)
+
+function ring(m, from) {
+  const { done, all } = progress(m), len = 2 * Math.PI * 26, at = (n) => all ? len * (1 - n / all) : len
+  const arc = svg('circle', { cx: 32, cy: 32, r: 26, class: 'arc', 'stroke-dasharray': len, 'stroke-dashoffset': at(from ?? 0) })
+  requestAnimationFrame(() => requestAnimationFrame(() => arc.setAttribute('stroke-dashoffset', at(done))))
+  const box = el('div', { className: 'ring' }, svg('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, svg('circle', { cx: 32, cy: 32, r: 30.5, class: 'ticks' }), svg('circle', { cx: 32, cy: 32, r: 26, class: 'rail' }), arc), el('b', { textContent: `${done}/${all}` }))
+  box.setAttribute('role', 'img'); box.setAttribute('aria-label', `${done} de ${all} objetivos feitos`)
+  return box
+}
+
+function gauge({ name, n }, k) {
+  const g = el('div', { className: `gauge${n >= 5 ? ' high' : n >= 3 ? ' mid' : ''}` }, el('span', { textContent: name }), el('i', {}, ...Array.from({ length: 7 }, (_, i) => { const s = el('s', { className: i < n ? 'on' : '' }); s.style.setProperty('--i', i + k * 2); return s })), el('b', { textContent: n }))
+  g.setAttribute('aria-label', `${name}: ${n} de 7`)
+  return g
+}
+
+function contract(m, isNew) {
+  const before = misBefore.get(m.logId), next = m.state === 'active' ? m.objectives.find((o) => o.state === 'new') : null
+  const route = el('ol', { className: 'route' }, ...m.objectives.map((o, i) => {
+    const li = el('li', { className: `${o.state}${o === next ? ' next' : ''}${before && o.state === 'complete' && before.states[i] === 'new' ? ' flash' : ''}` }, el('small', { textContent: o === next ? 'Próximo passo' : OBJ[o.state] }), el('span', { textContent: o.text }))
+    li.style.setProperty('--i', Math.min(i, 8)); return li
   }))
+  const keep = (key, summary, ...body) => { const d = el('details', {}, el('summary', { textContent: summary }), ...body); d.dataset.key = key; return d }
+  const problem = el('textarea', { placeholder: 'O que aconteceu? Ex.: o alvo não apareceu' }), fix = el('input', { placeholder: 'O que resolveu? Ex.: trocar de servidor' })
+  problem.setAttribute('aria-label', 'O que aconteceu'); fix.setAttribute('aria-label', 'O que resolveu')
+  const send = el('button', { textContent: 'Salvar relato', type: 'submit' }), form = el('form', {}, problem, fix, send)
+  form.onsubmit = (e) => { e.preventDefault(); run(send, async () => { await api('addReport', { id: m.id, problem: problem.value, fix: fix.value }); document.activeElement.blur(); misLast = ''; toast('Relato salvo. Ele aparece sempre que você pegar essa missão.'); await loadMissions() }) }
+  const facts = [['Hostis', m.hostiles], ['Aliados', m.allies]].filter(([, v]) => v)
+  const chance = m.info?.chance || 'chance não informada'
+  const intel = el('div', { className: 'intel' },
+    m.levels.length ? el('div', { className: 'gauges' }, el('h5', { textContent: 'Dificuldade' }), ...m.levels.map(gauge)) : '',
+    facts.length ? el('dl', {}, ...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])) : '',
+    m.blueprints.length ? keep('bp', `Blueprints possíveis (${chance})`, el('p', { className: 'chips' }, ...m.blueprints.map((b) => el('span', { textContent: b })))) : '',
+    m.brief.length ? keep('brief', 'O que a missão pede', el('div', { className: 'brief' }, ...m.brief.map((b) => el('p', {}, b.label ? el('b', { textContent: b.label }) : '', b.text)))) : '',
+    m.id ? keep('form', 'Deu problema? Registrar', form) : '')
+  const box = el('article', { className: `contract ${m.state}${isNew ? ' boot' : ''}` }, el('i', { className: 'beam' }),
+    el('div', { className: 'chead' }, ring(m, isNew ? 0 : before?.done),
+      el('div', { className: 'ctitle' }, el('p', { className: 'eyebrow' }, el('span', { className: 'state', textContent: STATES[m.state] }), m.type ? el('span', { textContent: `Tipo: ${m.type}` }) : ''), el('h4', { textContent: cleanTitle(m.title) }), el('p', { className: 'chips' }, ...rewardTags(m.title).map((t) => el('span', { className: 'gain', textContent: t }))))),
+    ...m.issues.map(issueBox),
+    ...m.reports.map((x, index) => {
+      const del = el('button', { className: 'link', textContent: 'Apagar' })
+      del.onclick = () => run(del, async () => { await api('deleteReport', { id: m.id, index }); del.blur(); misLast = ''; await loadMissions() })
+      return el('div', { className: 'warn' }, el('b', { textContent: `Relato da org (${x.date})` }), `\n${x.problem}${x.fix ? `\nO que resolveu: ${x.fix}` : ''}\n`, del)
+    }),
+    el('div', { className: 'cbody' }, m.objectives.length ? route : el('p', { className: 'note', textContent: 'O jogo ainda não mandou os objetivos.' }), intel))
+  return box
+}
+
+function radar(r) {
+  const spin = el('div', { className: 'radar' }, el('i'), el('i'), el('i')); spin.setAttribute('aria-hidden', 'true')
+  return el('div', { className: 'waiting' }, spin, el('div', {}, el('h4', { textContent: r.live ? 'Procurando contratos' : 'Aguardando o jogo' }), el('p', { textContent: r.live ? 'Aceite uma missão no mobiGlas ou num terminal e ela aparece aqui sozinha.' : 'Entre no Star Citizen e aceite uma missão. Ela aparece aqui sozinha.' })))
+}
+
+function drawMissions(r) {
+  const active = r.missions.filter((m) => m.state === 'active'), n = active.length
+  $('misStatus').className = r.live ? 'on' : ''
+  $('misStatus').lastElementChild.textContent = [r.live ? `Jogo conectado (${r.channel})` : 'Jogo fechado', n ? `${n} em andamento` : 'nenhuma missão em andamento', r.shard && r.live ? `servidor ${r.shard}` : ''].filter(Boolean).join(', ')
+  // Sem escolha da pessoa, abre a missão com a novidade mais recente.
+  const latest = [...active].sort((a, b) => (b.touched || 0) - (a.touched || 0))[0] || r.missions[0]
+  const m = r.missions.find((x) => x.logId === misPick) || latest
+  const open = new Set([...$('misList').querySelectorAll('details[open]')].map((d) => d.dataset.key))
+  $('misTiles').hidden = r.missions.length < 2
+  $('misTiles').replaceChildren(...r.missions.map((x) => {
+    const { done, all } = progress(x), bar = el('i'); bar.style.setProperty('--p', all ? done / all : 0)
+    const b = el('button', { className: `tile ${x.state}` }, el('small', { textContent: STATES[x.state] }), el('b', { textContent: cleanTitle(x.title) }), bar)
+    b.setAttribute('aria-pressed', x === m)
+    b.onclick = () => { misPick = x.logId; drawMissions(r); $('misTiles').querySelector('[aria-pressed=true]')?.focus() }
+    return b
+  }))
+  if (!m) { $('misList').replaceChildren(radar(r)); misShown = '' } else {
+    const isNew = misShown !== m.logId
+    const box = contract(m, isNew)
+    if (!isNew) for (const d of box.querySelectorAll('details')) d.open = open.has(d.dataset.key)
+    $('misList').replaceChildren(box); misShown = m.logId
+  }
+  misBefore = new Map(r.missions.map((x) => [x.logId, { done: progress(x).done, states: x.objectives.map((o) => o.state) }]))
   $('issuesNote').textContent = r.issues.length ? `Lista oficial atualizada em ${new Date(r.issuesUpdated).toLocaleDateString('pt-BR')}.` : r.issuesFailed ? 'Não consegui abrir a lista oficial agora.' : 'A lista oficial está sem bugs de missão.'
   $('issues').replaceChildren(...r.issues.map(issueBox))
 }
@@ -186,13 +244,49 @@ on('scmdbCopy', async () => { await api('copyScmdb'); toast('Link copiado. No SC
 on('pickRoot', async () => { await api('pickRoot'); await refresh() })
 on('findGame', async () => { const root = await api('findGame'); await refresh(); toast(root ? 'Jogo encontrado.' : 'Não achei o Star Citizen nos discos deste PC.', !root) }, 'Procurando...')
 on('shaders', async () => { const r = await api('clearShaders'); if (!r.canceled) toast(r.failed ? 'Alguns shaders estavam em uso. Feche o jogo e tente de novo.' : r.removed ? 'Shaders limpos.' : 'Não havia shaders para limpar.', !!r.failed) })
-$('painel').onchange = () => run(null, async () => { try { await api('panel', { on: $('painel').checked }) } finally { await refresh() } })
-$('canto').onchange = () => run(null, () => api('panel', { corner: $('canto').value }))
-on('verPainel', () => api('panel', {}))
+// ---------- sobreposição ----------
+let keyWait = false
+/** Traduz a tecla apertada para o nome que o Windows usa. */
+function shortcutOf(e) {
+  const c = e.code, key = /^Key[A-Z]$/.test(c) ? c[3] : /^Digit\d$/.test(c) ? c[5] : /^Numpad\d$/.test(c) ? `num${c[6]}` : /^(F\d+|Insert|Home|End|PageUp|PageDown)$/.test(c) ? c : ''
+  return { mods: [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean), key }
+}
+function waitKey(on) {
+  keyWait = on
+  $('tecla').classList.toggle('wait', on)
+  $('tecla').textContent = on ? 'Aperte as teclas' : st.panelKey
+  $('teclaNota').textContent = on ? 'Use uma tecla F, ou Ctrl ou Alt com outra tecla. Esc cancela.' : 'Mostra e esconde dentro do jogo.'
+  $('trocaTecla').textContent = on ? 'Cancelar' : 'Trocar atalho'
+}
+$('trocaTecla').onclick = () => waitKey(!keyWait)
+addEventListener('keydown', (e) => {
+  if (!keyWait) return
+  e.preventDefault(); e.stopPropagation()
+  if (e.key === 'Escape') return waitKey(false)
+  const { mods, key } = shortcutOf(e)
+  if (!key) { $('tecla').textContent = mods.length ? `${mods.join(' + ').replace('Control', 'Ctrl')} + ...` : 'Aperte as teclas'; return }
+  waitKey(false)
+  run(null, () => setPanel({ shortcut: [...mods, key].join('+') }))
+}, true)
+function drawPanel() {
+  $('painel').checked = st.panel
+  $('opaco').value = st.panelOpacity; $('opaco').style.setProperty('--v', `${st.panelOpacity}%`); $('opacoN').textContent = `${st.panelOpacity}%`
+  $('opaco').disabled = $('moverPainel').disabled = $('padraoPainel').disabled = !st.panel
+  $('moverPainel').textContent = st.panelEdit ? 'Pronto' : 'Mover e redimensionar'
+  if (!keyWait) $('tecla').textContent = st.panelKey
+  $('painelMis').textContent = st.panel ? 'Desligar sobreposição' : 'Ligar sobreposição'
+  $('painelMis').setAttribute('aria-pressed', st.panel)
+}
+const setPanel = async (patch) => { try { await api('panel', patch) } finally { await refresh() } }
+$('painel').onchange = () => run(null, () => setPanel({ on: $('painel').checked }))
+on('painelMis', () => setPanel({ on: !st.panel }))
+on('moverPainel', () => setPanel({ edit: !st.panelEdit }))
+on('padraoPainel', () => setPanel({ reset: true, edit: false }))
+const saveOpacity = debounce(() => run(null, () => api('panel', { opacity: st.panelOpacity })), 60)
+$('opaco').oninput = () => { st.panelOpacity = Number($('opaco').value); drawPanel(); saveOpacity() }
 $('auto').onchange = () => run(null, () => api('saveSettings', { autoUpdate: $('auto').checked }))
 $('variant').onchange = () => run(null, async () => { await api('saveSettings', { variant: $('variant').value }); bp = null; await refresh(); toast('Clique em Atualizar na tela Início para trocar.') })
 document.querySelectorAll('[data-link]').forEach((b) => { b.onclick = () => run(b, () => api('openLink', { id: b.dataset.link })) })
-const debounce = (fn, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms) } }
 $('bpSearch').oninput = debounce(drawBlueprints, 150); $('bpFilter').onchange = drawBlueprints
 
 // ---------- notícias e sininho ----------
@@ -349,7 +443,7 @@ function show(next, wiped) {
   })
   $('bg').classList.toggle('dim', next !== 'inicio')
   playVideo()
-  if (next === 'missoes') loadMissions()
+  if (next === 'missoes') { misLast = misShown = ''; loadMissions() }
   if (next === 'blueprints') loadBlueprints()
 }
 

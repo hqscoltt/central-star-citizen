@@ -17,7 +17,7 @@ test('missão aceita, objetivos e fim, com avisos em português e em inglês', (
   log.line(`<2026-12-28T12:31:00.000Z> [Notice] <EndMission> Ending mission. MissionId[${B}] Player[x] CompletionType[Abandon]`)
   const [b, a] = log.list()
   assert.equal(log.shard, 'pub_sa_01')
-  assert.deepEqual([a.title, a.state, a.objectives], ['Resgate em Lorville', 'complete', [{ text: 'Vá até Lorville', state: 'complete' }]])
+  assert.deepEqual([a.title, a.state, a.objectives], ['Resgate em Lorville', 'complete', [{ text: 'Vá até Lorville', state: 'complete', en: false }]])
   assert.deepEqual([b.title, b.state], ['Kill "Big" Bob', 'withdrawn'])
 })
 
@@ -56,4 +56,10 @@ test('bugs oficiais: lê a seção e reconhece a missão mesmo com erro de digit
   assert.deepEqual(list.map((x) => [x.title, x.text]), [['Mission Targets for the "Repel Raid on Orision" Mission', 'Não aparecem.'], ['Outro', 'y']])
   assert.equal(m.matchIssues(list, ['Repel Raid on Orison']).length, 1)
   assert.equal(m.matchIssues(list, ['Raid the bunker']).length, 0)
+})
+test('descrição da missão vira resumo e números de dificuldade', () => {
+  const { missionFacts } = require('../src/missions')
+  const f = missionFacts('PARA JÁ\\n\\n**DETALHES DO CONTRATO** \\nLOCAL DE COLETA – Vá até <EM4>~mission(Location|Address)</EM4>.\\n~mission(Contractor|SignOff)\\n\\n<EM3>POTENCIAIS BLUEPRINTS</EM3>\\n- X\\n<EM3>DETALHES DA MISSÃO</EM3>\\n<EM4>Tipo de Missão:</EM4> Cadeia\\n<EM4>Dificuldade (1-7):</EM4> Combate 1/7 | Risco 6/7\\n<EM4>Hostis:</EM4> Alvos x4')
+  assert.deepEqual(f, { brief: [{ label: '', text: 'PARA JÁ' }, { label: 'Local de coleta', text: 'Vá até [local].' }], levels: [{ name: 'Combate', n: 1 }, { name: 'Risco', n: 6 }], type: 'Cadeia', hostiles: 'Alvos x4', allies: '' })
+  assert.deepEqual(missionFacts('<EM4>Dificuldade (1-7):</EM4> 2/7').levels, [{ name: 'Geral', n: 2 }]); assert.deepEqual(missionFacts('').levels, [])
 })

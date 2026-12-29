@@ -27,9 +27,10 @@ function buildLabels(...maps) {
   const labels = new Map()
   for (const map of [ENGLISH, ...maps]) for (const [key, event] of Object.entries(EVENTS)) {
     const text = (map.get(key) || '').split(/%\w+/)[0].trim().toLowerCase()
-    if (text) labels.set(text, event)
+    // O terceiro item diz se o aviso está em inglês: é assim que se sabe se a missão precisa de tradução.
+    if (text && !labels.has(text)) labels.set(text, [event, map === ENGLISH])
   }
-  return [...labels].sort((a, b) => b[0].length - a[0].length)
+  return [...labels].map(([text, v]) => [text, ...v]).sort((a, b) => b[0].length - a[0].length)
 }
 
 class MissionLog {
@@ -70,13 +71,13 @@ class MissionLog {
     const event = found[1]
     // A última missão com novidade é a que aparece no painel.
     if (event === 'accepted' || event.startsWith('obj')) this.get(id, '', at).touched = ++this.turn
-    if (event === 'accepted') { const x = this.get(id, rest, at); x.title = rest || x.title; x.state = 'active' }
+    if (event === 'accepted') { const x = this.get(id, rest, at); x.title = rest || x.title; x.en = found[2]; x.state = 'active' }
     else if (event.startsWith('obj')) {
       const mission = this.get(id, '', at)
       const state = event.slice(3).toLowerCase()
       const old = mission.objectives.find((o) => o.text === rest && (state === 'new' ? o.state !== 'new' : o.state === 'new')) || mission.objectives.find((o) => o.text === rest)
       if (old) old.state = state
-      else mission.objectives.push({ text: rest, state })
+      else mission.objectives.push({ text: rest, state, en: found[2] })
     } else { this.end(id, event, at, rest) }
   }
 
@@ -189,4 +190,20 @@ function matchIssues(issues, englishTexts) {
   })
 }
 
-module.exports = { buildLabels, MissionLog, LogReader, TitleIndex, descriptionKey, parseKnownIssues, matchIssues, strip }
+/** Separa a descrição do jogo em partes para a tela: o resumo e os números de dificuldade. */
+const BLANK = { location: 'local', address: 'local', destination: 'destino', targetname: 'alvo', item: 'item' }
+function missionFacts(raw) {
+  const lines = raw.split('\\n'), first = lines.findIndex((l) => /<EM3>(?:POTENCIAIS BLUEPRINTS|DETALHES DA MISSÃO)/i.test(l))
+  const field = (label) => { const l = lines.find((x) => strip(x).startsWith(label)); return l ? strip(l).slice(label.length).replace(/^[^:]*:\s*/, '') : '' }
+  const levels = [...field('Dificuldade').matchAll(/([\p{L} ]*?)\s*(\d)\/7/gu)].map(([, name, n]) => ({ name: name.trim() || 'Geral', n: Number(n) }))
+  const brief = (first < 0 ? lines : lines.slice(0, first)).map((l) => {
+    if (/^\s*~mission\([^)]*\)\s*$/.test(l)) return null // assinatura do contratante, que só o jogo sabe
+    const t = strip(l.replace(/~\w+\(([^)|]*)[^)]*\)/g, (_, n) => `[${BLANK[n.toLowerCase().replace(/\d+$/, '')] || 'dado do jogo'}]`)).replace(/\*\*/g, '').trim()
+    if (!t || /^detalhes do contrato$/i.test(t)) return null
+    const m = t.match(/^([\p{Lu}][\p{Lu} ]{3,45}?)\s*[–-]\s*(.+)$/u)
+    return m ? { label: m[1][0] + m[1].slice(1).toLowerCase(), text: m[2] } : { label: '', text: t }
+  }).filter(Boolean)
+  return { brief, levels, type: field('Tipo de Missão'), hostiles: field('Hostis'), allies: field('Aliados') }
+}
+
+module.exports = { missionFacts, buildLabels, MissionLog, LogReader, TitleIndex, descriptionKey, parseKnownIssues, matchIssues, strip }

@@ -53,25 +53,28 @@
     </div>
     <div class="foot">
       <details><summary>E o risco de banimento?</summary>
-        <p class="note">A Central só coloca o arquivo de tradução na pasta que a própria RSI indicou e muda o idioma no <code class="inline">user.cfg</code>. Ela não toca na memória nem no processo do jogo, não aperta teclas e não muda nada com o jogo aberto. As missões vêm do <code class="inline">Game.log</code>, só para leitura. O painel no jogo é opcional: uma janela comum do Windows por cima, só com texto. Nenhum programa de terceiros tem garantia total, e a regra da RSI pode mudar.</p></details>
+        <p class="note">A Central só coloca o arquivo de tradução na pasta que a própria RSI indicou e muda o idioma no <code class="inline">user.cfg</code>. Ela não toca na memória nem no processo do jogo, não aperta teclas e não muda nada com o jogo aberto. As missões vêm do <code class="inline">Game.log</code>, só para leitura. A sobreposição no jogo é opcional: uma janela comum do Windows por cima, só com texto. Nenhum programa de terceiros tem garantia total, e a regra da RSI pode mudar.</p></details>
       <p>Tradução feita por <b>Nxzzin</b> (Star Translator, licença MIT). <button class="link" data-link="nx">Página do projeto</button> &nbsp; <button class="link" data-link="apoiar">Apoiar o autor</button></p>
     </div>
   </section>
 
   <section id="missoes" hidden>
-    <header><h2>Suas missões</h2><div class="row"><button id="repImport">Importar relatos</button><button id="repExport">Exportar relatos</button><button data-link="issueCouncil">Issue Council</button><button data-link="spectrum">Fórum oficial</button></div></header>
-    <p class="count" id="misStatus" role="status"></p>
+    <header><h2>Suas missões</h2><div class="row"><button id="painelMis" aria-pressed="false">Ligar sobreposição</button></div></header>
+    <p id="misStatus" role="status"><i class="live"></i><span></span></p>
+    <div id="misTiles" role="group" aria-label="Escolher missão" hidden></div>
     <div id="misList"></div>
-    <h3>Bugs de missão que a RSI já reconheceu</h3>
+    <div class="shead"><h3>Bugs de missão que a RSI já reconheceu</h3><div class="row"><button data-link="issueCouncil">Issue Council</button><button data-link="spectrum">Fórum oficial</button></div></div>
     <p class="note" id="issuesNote"></p>
     <div id="issues"></div>
     <h3>Missão travada: tente nesta ordem</h3>
-    <ol class="note">
+    <ol class="tries">
       <li>Confira no mobiGlas se a missão certa está rastreada e se o objetivo mudou.</li>
       <li>Saia da área, espere alguns minutos e volte.</li>
       <li>Saia para o menu e entre de novo, de preferência em outro servidor. A missão pode não continuar com você.</li>
       <li>Abandone só por último: abandonar ou falhar pode tirar reputação com quem deu a missão.</li>
     </ol>
+    <div class="shead"><h3>Relatos da org</h3><div class="row"><button id="repImport">Importar relatos</button><button id="repExport">Exportar relatos</button></div></div>
+    <p class="note">Troque com o pessoal da org o que cada um descobriu sobre missões com problema.</p>
   </section>
 
   <section id="blueprints" hidden>
@@ -88,10 +91,15 @@
     <div class="field"><span>Pasta do jogo</span><code id="root"></code><button id="findGame">Procurar sozinho</button><button id="pickRoot">Escolher pasta</button></div>
     <div class="field"><label for="variant">Versão da tradução</label><select id="variant"></select></div>
     <div class="field"><label for="auto">Atualizar a tradução ao abrir</label><input type="checkbox" id="auto"></div>
-    <div class="field"><label for="painel">Painel no jogo</label><input type="checkbox" id="painel"><span class="grow muted">Mostra a missão por cima do jogo. Use o jogo em janela sem bordas. Ctrl + F10 mostra e esconde.</span><select id="canto" aria-label="Canto da tela"></select><button id="verPainel">Ver painel</button></div>
     <div class="field"><span>Shaders</span><span class="grow muted">Limpar ajuda quando o jogo trava ou mostra gráficos quebrados depois de um patch.</span><button id="shaders">Limpar shaders</button></div>
     <div class="field"><label for="music">Música</label><input type="checkbox" id="music"><span class="grow muted">As mesmas do RSI Launcher, se ele estiver neste PC. Ela para quando você sai da janela da Central.</span></div>
     <div class="field"><label for="sounds">Sons dos botões</label><input type="checkbox" id="sounds"><span class="grow muted">O barulho ao passar o mouse e ao clicar.</span></div>
+    <h3>Sobreposição no jogo</h3>
+    <p class="note">Mostra a missão em português por cima do jogo, mesmo com o jogo em inglês. Deixe o jogo em janela sem bordas.</p>
+    <div class="field"><label for="painel">Sobreposição ligada</label><input type="checkbox" id="painel"><span class="grow muted">Mostra só com o jogo aberto.</span></div>
+    <div class="field"><span>Atalho</span><kbd id="tecla"></kbd><span class="grow muted" id="teclaNota">Mostra e esconde dentro do jogo.</span><button id="trocaTecla">Trocar atalho</button></div>
+    <div class="field"><label for="opaco">Opacidade do fundo</label><input type="range" class="slider" id="opaco" min="0" max="100"><output id="opacoN" for="opaco"></output></div>
+    <div class="field"><span>Posição e tamanho</span><span class="grow muted">Arraste a caixa para qualquer lugar da tela.</span><button id="padraoPainel">Voltar ao padrão</button><button id="moverPainel">Mover e redimensionar</button></div>
     <p class="count" id="version"></p>
     <p class="count">Este é um programa de fãs, não oficial, sem ligação com o grupo Cloud Imperium. O conteúdo que não foi feito pelos autores ou usuários pertence aos seus donos.</p>
   </section>
