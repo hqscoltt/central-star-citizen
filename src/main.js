@@ -10,7 +10,7 @@ const { Bell } = require('./bell')
 const { createUpdater } = require('./updater')
 const { readTexts } = require('./p4k')
 const { fillMissing } = require('./patch')
-const { Panel, keyName, SHORTCUT } = require('./panel')
+const { Panel, keyName, SHORTCUT, CONFIG } = require('./panel')
 const { Translator } = require('./translate')
 const extras = require('./extras.json') // textos traduzidos por nós, por cima da base do Nxzzin (tools/textos.js)
 
@@ -263,8 +263,8 @@ async function state() {
     volume: settings.volume,
     panel: settings.panel,
     panelOpacity: settings.panelOpacity,
-    panelEdit: panel.edit,
-    panelKey: keyName(panel.shortcut),
+    panelKey: keyName(panel.keys.show),
+    panelConfigKey: keyName(panel.keys.config),
     media: launcherMedia(),
     want: settings.want,
     own: settings.own,
@@ -352,18 +352,17 @@ const api = {
     }
   },
   /** Liga, desliga e ajusta a sobreposição. */
-  panel({ on, opacity, edit, reset, shortcut }) {
-    if (typeof shortcut === 'string') {
-      if (!panel.setShortcut(shortcut)) throw new Error('Esse atalho não dá: outro programa já usa, ou falta Ctrl ou Alt. Continua o anterior.')
-      settings.panelKey = shortcut
+  panel({ on, opacity, edit, reset, show, config }) {
+    for (const [name, key, next] of [['show', 'panelKey', show], ['config', 'panelConfigKey', config]]) if (typeof next === 'string') {
+      const problem = panel.setKey(name, next)
+      if (problem) throw new Error(`${problem} Continua ${keyName(panel.keys[name])}.`)
+      settings[key] = next
     }
     if (typeof on === 'boolean') settings.panel = on
     if (Number.isFinite(opacity)) settings.panelOpacity = Math.min(100, Math.max(0, Math.round(opacity)))
-    if (reset) settings.panelBox = null
+    if (reset) Object.assign(settings, { panelBox: null, panelOpacity: 82, panelZoom: 100 })
     saveJson('settings.json', settings)
-    panel.set({ on: settings.panel, opacity: settings.panelOpacity, box: settings.panelBox, edit })
-    panel.test()
-    if (on && settings.panel && !panel.free) throw new Error(`O painel está ligado, mas outro programa já usa o atalho ${keyName(panel.shortcut)}. Troque o atalho nos Ajustes.`)
+    panel.set({ on: settings.panel, opacity: settings.panelOpacity, zoom: settings.panelZoom, box: settings.panelBox, edit })
   },
   addReport({ id, problem, fix }) {
     if (typeof id !== 'string' || !id || !String(problem || '').trim()) throw new Error('Escreva o que aconteceu na missão.')
@@ -425,7 +424,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { win.restore(); win.focus() } })
   app.whenReady().then(() => {
-    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [], panel: false, panelOpacity: 82, panelBox: null, panelKey: SHORTCUT })
+    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, want: [], own: [], panel: false, panelOpacity: 82, panelBox: null, panelZoom: 100, panelKey: SHORTCUT, panelConfigKey: CONFIG })
     reports = loadJson('relatos.json', {})
     etags = loadJson('etags.json', {})
     if (process.env.CENTRAL_SC_ROOT) settings.root = process.env.CENTRAL_SC_ROOT
@@ -449,11 +448,21 @@ else {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (ev) => ev.preventDefault())
     win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'))
-    panel = new Panel({ read: () => api.missions(), saveBox: (box) => { settings.panelBox = box; saveJson('settings.json', settings) }, changed: () => tell('jogo') })
+    // Registro curto do que a sobreposição fez, para descobrir problemas dentro do jogo. Recomeça a cada abertura.
+    const diary = path.join(app.getPath('userData'), 'sobreposicao.log')
+    let lines = 0
+    try { fs.writeFileSync(diary, '') } catch { /* sem registro */ }
+    panel = new Panel({
+      read: () => api.missions(),
+      save({ box, opacity, zoom }) { Object.assign(settings, { panelBox: box, panelOpacity: opacity, panelZoom: zoom }); saveJson('settings.json', settings) },
+      changed: () => tell('jogo'),
+      note(text) { if (lines++ < 500) fs.appendFile(diary, `${new Date().toLocaleTimeString('pt-BR')} ${text}\n`, () => {}) }
+    })
     // Fechar a Central fecha o painel junto.
     win.on('closed', () => panel.set({ on: false }))
-    panel.setShortcut(settings.panelKey)
-    if (settings.panel) panel.set({ on: true, opacity: settings.panelOpacity, box: settings.panelBox })
+    panel.setKey('show', settings.panelKey)
+    panel.setKey('config', settings.panelConfigKey)
+    try { panel.set({ on: settings.panel, opacity: settings.panelOpacity, zoom: settings.panelZoom, box: settings.panelBox }) } catch (e) { console.error('sobreposição', e) }
   })
   app.on('window-all-closed', () => app.quit())
 }

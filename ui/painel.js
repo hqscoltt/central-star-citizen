@@ -1,34 +1,61 @@
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
-const box = document.getElementById('box')
-window.onPainel((v) => {
-  document.body.classList.toggle('baixo', v.low)
-  document.body.classList.toggle('ajuste', v.edit)
-  document.body.style.setProperty('--a', v.opacity / 100)
-  if (!v.title) { box.replaceChildren(el('h1', '', 'Nenhuma missão em andamento'), el('p', 'dim', 'Aceite uma missão e ela aparece aqui.')); return }
-  box.replaceChildren(
+const panelBox = document.getElementById('box')
+function drawBox(v) {
+  if (!v.title) { panelBox.replaceChildren(el('h1', '', 'Nenhuma missão em andamento'), el('p', 'dim', 'Aceite uma missão e ela aparece aqui.')); return }
+  panelBox.replaceChildren(
     el('h1', '', v.title),
     ...(v.rewards.length ? [el('div', 'tags', ...v.rewards.map((t) => el('span', '', t)))] : []),
     ...(v.objectives.length ? [el('ul', '', ...v.objectives.map((o) => el('li', o.done ? 'done' : '', o.text)))] : []),
     ...(v.left ? [el('p', 'dim', `E mais ${v.left} ${v.left === 1 ? 'objetivo' : 'objetivos'}.`)] : []),
     ...v.bugs.map((t) => el('p', 'warn', el('b', '', 'Bug conhecido: '), t)),
     ...v.tips.map((t) => el('p', 'warn', el('b', '', 'Relato da org: '), t.problem, ...(t.fix ? [el('b', '', ' Resolveu: '), t.fix] : []))),
-    ...(v.others.length ? [el('p', 'dim', `Também em andamento: ${v.others.join(', ')}${v.more ? ` e mais ${v.more}` : ''}`)] : []),
-    ...(v.preview && !v.edit ? [el('p', 'dim', `${v.key} mostra e esconde.`)] : []))
+    ...(v.others.length ? [el('p', 'dim', `Também em andamento: ${v.others.join(', ')}${v.more ? ` e mais ${v.more}` : ''}`)] : []))
+}
+
+const $ = (id) => document.getElementById(id)
+const frame = $('frame')
+let view = null, grab = null, box = null
+function layout() { for (const [k, v] of Object.entries({ left: box.x, top: box.y, width: box.width, height: box.height })) frame.style[k] = `${v}px` }
+function level(id, n) { $(id).value = n; $(id).style.setProperty('--v', `${(n - $(id).min) / ($(id).max - $(id).min) * 100}%`); $(`${id}N`).textContent = `${n}%` }
+
+window.onPainel((v) => {
+  view = v
+  const b = document.body
+  b.classList.toggle('baixo', v.low); b.classList.toggle('ajuste', v.edit)
+  // As opções ficam do lado contrário da caixa.
+  b.classList.toggle('direita', v.box.x + v.box.width / 2 < innerWidth / 2)
+  b.style.setProperty('--a', v.opacity / 100)
+  frame.style.zoom = ''
+  $('box').style.zoom = v.zoom / 100
+  if (!v.edit) { grab = null; frame.removeAttribute('style') } else if (!grab) { box = v.box; layout() }
+  if (document.activeElement !== $('opacidade') || !v.edit) level('opacidade', v.opacity)
+  if (document.activeElement !== $('texto') || !v.edit) level('texto', v.zoom)
+  $('mostrar').checked = !v.hidden
+  $('teclas').textContent = `${v.keys.show} mostra e esconde. ${v.keys.config} ou Esc fecha esta tela.`
+  drawBox(v)
+  focusHint()
 })
 
-// Modo de ajuste: arrastar a caixa move, arrastar o canto muda o tamanho.
-let grab = null, frame = 0
-addEventListener('pointerdown', (e) => {
-  if (!document.body.classList.contains('ajuste') || e.button !== 0 || e.target.id === 'pronto') return
-  grab = { kind: e.target.id === 'canto' ? 'tamanho' : 'mover', x: e.screenX, y: e.screenY }
-  document.body.setPointerCapture(e.pointerId)
-  window.mexer('inicio')
+function focusHint() { document.body.classList.toggle('preso', !!view?.edit && !document.hasFocus()) }
+addEventListener('focus', focusHint); addEventListener('blur', focusHint)
+
+frame.addEventListener('pointerdown', (e) => {
+  if (!view?.edit || e.button !== 0) return
+  grab = { size: e.target.id === 'canto', x: e.clientX, y: e.clientY, from: { ...box } }
+  frame.setPointerCapture(e.pointerId)
 })
-addEventListener('pointermove', (e) => {
+frame.addEventListener('pointermove', (e) => {
   if (!grab) return
-  grab.dx = e.screenX - grab.x; grab.dy = e.screenY - grab.y
-  frame ||= requestAnimationFrame(() => { frame = 0; if (grab) window.mexer(grab.kind, grab.dx, grab.dy) })
+  const f = grab.from, dx = e.clientX - grab.x, dy = e.clientY - grab.y, fit = (n, min, max) => Math.round(Math.min(Math.max(n, min), Math.max(min, max)))
+  box = grab.size
+    ? { ...f, width: fit(f.width + dx, view.min.width, innerWidth - f.x), height: fit(f.height + dy, view.min.height, innerHeight - f.y) }
+    : { ...f, x: fit(f.x + dx, 0, innerWidth - f.width), y: fit(f.y + dy, 0, innerHeight - f.height) }
+  layout()
 })
-function drop() { if (!grab) return; if (grab.dx !== undefined) window.mexer(grab.kind, grab.dx, grab.dy); grab = null; window.mexer('solta') }
-addEventListener('pointerup', drop); addEventListener('pointercancel', drop)
-document.getElementById('pronto').onclick = () => window.mexer('fim')
+function drop() { if (!grab) return; grab = null; window.ajustar('caixa', box) }
+frame.addEventListener('pointerup', drop); frame.addEventListener('pointercancel', drop)
+$('opacidade').oninput = () => { const n = Number($('opacidade').value); level('opacidade', n); document.body.style.setProperty('--a', n / 100); window.ajustar('opacidade', n) }
+$('texto').oninput = () => { const n = Number($('texto').value); level('texto', n); $('box').style.zoom = n / 100; window.ajustar('texto', n) }
+$('mostrar').onchange = () => window.ajustar('mostrar', $('mostrar').checked)
+$('padrao').onclick = () => { document.activeElement.blur(); window.ajustar('padrao') }
+$('pronto').onclick = () => window.ajustar('fim')

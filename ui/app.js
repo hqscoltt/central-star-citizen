@@ -245,42 +245,46 @@ on('pickRoot', async () => { await api('pickRoot'); await refresh() })
 on('findGame', async () => { const root = await api('findGame'); await refresh(); toast(root ? 'Jogo encontrado.' : 'Não achei o Star Citizen nos discos deste PC.', !root) }, 'Procurando...')
 on('shaders', async () => { const r = await api('clearShaders'); if (!r.canceled) toast(r.failed ? 'Alguns shaders estavam em uso. Feche o jogo e tente de novo.' : r.removed ? 'Shaders limpos.' : 'Não havia shaders para limpar.', !!r.failed) })
 // ---------- sobreposição ----------
-let keyWait = false
+const KEYS = { show: { id: 'tecla', st: 'panelKey', note: 'Funciona dentro do jogo.' }, config: { id: 'tecla2', st: 'panelConfigKey', note: 'Opacidade, tamanho e posição, sem sair do jogo.' } }
+let keyWait = ''
 /** Traduz a tecla apertada para o nome que o Windows usa. */
 function shortcutOf(e) {
   const c = e.code, key = /^Key[A-Z]$/.test(c) ? c[3] : /^Digit\d$/.test(c) ? c[5] : /^Numpad\d$/.test(c) ? `num${c[6]}` : /^(F\d+|Insert|Home|End|PageUp|PageDown)$/.test(c) ? c : ''
   return { mods: [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean), key }
 }
-function waitKey(on) {
-  keyWait = on
-  $('tecla').classList.toggle('wait', on)
-  $('tecla').textContent = on ? 'Aperte as teclas' : st.panelKey
-  $('teclaNota').textContent = on ? 'Use uma tecla F, ou Ctrl ou Alt com outra tecla. Esc cancela.' : 'Mostra e esconde dentro do jogo.'
-  $('trocaTecla').textContent = on ? 'Cancelar' : 'Trocar atalho'
+function waitKey(name) {
+  keyWait = name
+  for (const [k, { id, st: field, note }] of Object.entries(KEYS)) {
+    const on = k === name
+    $(id).classList.toggle('wait', on)
+    $(id).textContent = on ? 'Aperte as teclas' : st[field]
+    $(`${id}Nota`).textContent = on ? 'Use uma tecla F, ou Ctrl ou Alt com outra tecla. Esc cancela.' : note
+    $(`troca${id[0].toUpperCase()}${id.slice(1)}`).textContent = on ? 'Cancelar' : 'Trocar atalho'
+  }
 }
-$('trocaTecla').onclick = () => waitKey(!keyWait)
+$('trocaTecla').onclick = () => waitKey(keyWait === 'show' ? '' : 'show')
+$('trocaTecla2').onclick = () => waitKey(keyWait === 'config' ? '' : 'config')
 addEventListener('keydown', (e) => {
   if (!keyWait) return
   e.preventDefault(); e.stopPropagation()
-  if (e.key === 'Escape') return waitKey(false)
-  const { mods, key } = shortcutOf(e)
-  if (!key) { $('tecla').textContent = mods.length ? `${mods.join(' + ').replace('Control', 'Ctrl')} + ...` : 'Aperte as teclas'; return }
-  waitKey(false)
-  run(null, () => setPanel({ shortcut: [...mods, key].join('+') }))
+  if (e.key === 'Escape') return waitKey('')
+  const { mods, key } = shortcutOf(e), name = keyWait
+  if (!key) { $(KEYS[name].id).textContent = mods.length ? `${mods.join(' + ').replace('Control', 'Ctrl')} + ...` : 'Aperte as teclas'; return }
+  waitKey('')
+  run(null, () => setPanel({ [name]: [...mods, key].join('+') }))
 }, true)
 function drawPanel() {
   $('painel').checked = st.panel
   $('opaco').value = st.panelOpacity; $('opaco').style.setProperty('--v', `${st.panelOpacity}%`); $('opacoN').textContent = `${st.panelOpacity}%`
   $('opaco').disabled = $('moverPainel').disabled = $('padraoPainel').disabled = !st.panel
-  $('moverPainel').textContent = st.panelEdit ? 'Pronto' : 'Mover e redimensionar'
-  if (!keyWait) $('tecla').textContent = st.panelKey
+  if (!keyWait) waitKey('')
   $('painelMis').textContent = st.panel ? 'Desligar sobreposição' : 'Ligar sobreposição'
   $('painelMis').setAttribute('aria-pressed', st.panel)
 }
 const setPanel = async (patch) => { try { await api('panel', patch) } finally { await refresh() } }
 $('painel').onchange = () => run(null, () => setPanel({ on: $('painel').checked }))
 on('painelMis', () => setPanel({ on: !st.panel }))
-on('moverPainel', () => setPanel({ edit: !st.panelEdit }))
+on('moverPainel', () => setPanel({ edit: true }))
 on('padraoPainel', () => setPanel({ reset: true, edit: false }))
 const saveOpacity = debounce(() => run(null, () => api('panel', { opacity: st.panelOpacity })), 60)
 $('opaco').oninput = () => { st.panelOpacity = Number($('opaco').value); drawPanel(); saveOpacity() }

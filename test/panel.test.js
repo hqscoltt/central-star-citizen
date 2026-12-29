@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert/strict')
-const { Panel, panelView, place } = require('../src/panel')
+const { Panel, panelView, place, pressed } = require('../src/panel')
 const { MissionLog, buildLabels } = require('../src/missions')
 const extra = { issues: [], reports: [], blueprints: [] }
 const note = (t, id) => `<2026-12-28T12:00:00.000Z> Added notification "${t}: " [5] to queue. New queue size: 1, MissionId: [${id}], ObjectiveId: []`
@@ -32,11 +32,6 @@ test('painel: com muitos objetivos, o próximo passo nunca some', () => {
   assert.deepEqual([show(10).objectives[0].text, show(10).left], ['0', 2])
   assert.deepEqual(show(9, 8).objectives.map((o) => o.text), ['4', '5', '6', '7', '8'])
 })
-test('painel: desligado não cria janela nem atalho', () => {
-  let used = 0; const electron = { globalShortcut: { register: () => { used++ }, unregister: () => {} }, BrowserWindow: class { constructor() { used++ } } }
-  const p = new Panel({ read: () => ({}), electron }); p.set({ opacity: 40 }); p.test()
-  assert.equal(used, 0); assert.ok(!p.win)
-})
 test('missão em inglês vira português, com itens e lugares', () => {
   const { Translator } = require('../src/translate')
   const en = new Map([['T_Title', 'COURIER NEEDED'], ['Obj', 'Pick up ~mission(Item1) from ~mission(Location1|Address).'], ['i', 'Food Supplies'], ['X_Location_Archtype_1', 'Construction Site'], ['n', 'Deliver ~mission(a)/~mission(b) ~mission(item)']])
@@ -49,12 +44,54 @@ test('missão em inglês vira português, com itens e lugares', () => {
   log.line(note('Contract Accepted: X', A)); log.line(note('CONTRATO ACEITO: Y', B))
   assert.deepEqual(log.list().map((m) => m.en), [false, true])
 })
-test('atalho: troca, recusa tecla solta e mantém o antigo se o novo estiver em uso', () => {
-  const live = new Set(), busy = 'Alt+B'
-  const electron = { globalShortcut: { register: (k) => k !== busy && !!live.add(k), unregister: (k) => live.delete(k) } }
-  const p = new Panel({ read: async () => ({}), electron }); p.on = true; live.add(p.shortcut)
-  for (const bad of ['A', 'Shift+A', 'Control', 'Control+Escape', '', busy]) assert.equal(p.setShortcut(bad), false, bad)
-  assert.deepEqual([...live], ['Control+F10'])
-  for (const ok of ['F9', 'Alt+Shift+M', 'Control+num5', 'Insert']) assert.equal(p.setShortcut(ok), true, ok)
-  assert.deepEqual([...live], ['Insert'])
+function fake() {
+  const log = [], keys = new Set(), front = { hwnd: 1, game: false, own: false }, bound = new Map(), D = { bounds: { x: 0, y: 0, width: 1920, height: 1080 } }
+  class W {
+    constructor() { this.v = false; this.webContents = { on() {}, setWindowOpenHandler() {}, send: (_c, v) => { log.view = v } } }
+    isDestroyed() { return false } isVisible() { return this.v } show() { this.v = true } showInactive() { this.v = true } hide() { this.v = false }
+    setBounds(b) { this.b = b } setIgnoreMouseEvents(x) { this.ignore = x } focus() { log.push('foco') } destroy() { log.push('fechou') }
+    loadFile() {} setOpacity() {} setFocusable() {} setSkipTaskbar() {} setAlwaysOnTop() {} moveTop() {}
+  }
+  const electron = { BrowserWindow: W, screen: { getPrimaryDisplay: () => D, getDisplayMatching: () => D, screenToDipRect: (_w, r) => r }, globalShortcut: { register: (k, f) => bound.set(k, f), unregister: (k) => bound.delete(k) } }
+  const eyes = { look: () => ({ ...front }), down: (c) => keys.has(c), rect: () => D.bounds, focus: () => log.push('jogo') }
+  const saved = [], p = new Panel({ read: async () => ({ missions: [] }), electron, eyes, save: (x) => saved.push(x) })
+  const press = (...codes) => { p.fired = {}; codes.forEach((c) => keys.add(c)); p.look(); keys.clear(); p.look() }
+  return { p, log, front, bound, saved, press }
+}
+const CTRL = 0x11, SHIFT = 0x10, F9 = 0x78, F10 = 0x79
+
+test('sobreposição: só aparece com o jogo na frente, e o atalho só vale nele', () => {
+  const { p, front, bound, press } = fake()
+  p.set({ on: false }); assert.ok(!p.win)
+  p.set({ on: true }); p.look(); assert.equal(p.win.v, false); assert.equal(bound.size, 0)
+  press(CTRL, F10); press(CTRL, F9); assert.deepEqual([p.hidden, p.edit], [false, false])
+  front.game = true; p.look(); assert.equal(p.win.v, true); assert.equal(bound.size, 2)
+  press(CTRL, F10); assert.equal(p.win.v, false)
+  press(CTRL, SHIFT, F10); press(F10); assert.equal(p.win.v, false)
+  press(CTRL, F10); assert.equal(p.win.v, true)
+  // O mesmo aperto pelos dois caminhos vale uma vez.
+  p.fired = {}; bound.get('Control+F10')(); bound.get('Control+F10')(); assert.equal(p.win.v, false)
+  press(CTRL, F10); front.game = false; p.look(); assert.equal(p.win.v, false); assert.equal(bound.size, 0)
+  p.set({ on: false }); assert.equal(p.win, null)
+})
+test('sobreposição: ajuste recebe o mouse, salva e devolve o foco ao jogo', () => {
+  const { p, log, front, saved, press } = fake()
+  p.set({ on: true }); front.game = true; p.look(); press(CTRL, F9)
+  assert.deepEqual([p.edit, p.win.ignore, p.win.b.width], [true, false, 1920]); assert.ok(log.includes('foco'))
+  Object.assign(front, { game: false, own: true }); p.look(); assert.equal(p.win.v, true)
+  p.command({ kind: 'caixa', value: { x: 100, y: 200, width: 500, height: 300 } }); p.command({ kind: 'opacidade', value: 30 }); p.command({ kind: 'texto', value: 999 }); p.command({ kind: 'caixa', value: { x: 'a' } })
+  assert.deepEqual(saved.at(-1), { box: { x: 100, y: 200, width: 500, height: 300 }, opacity: 30, zoom: 160 })
+  press(0x1b); assert.deepEqual([p.edit, p.win.ignore, log.at(-1)], [false, true, 'jogo'])
+  // Alt + Tab para outro programa fecha o ajuste sem puxar o jogo de volta.
+  Object.assign(front, { game: true, own: false }); p.look(); assert.deepEqual(p.win.b, { x: 100, y: 200, width: 500, height: 300 })
+  press(CTRL, F9); Object.assign(front, { game: false, own: true }); p.look(); log.length = 0; front.own = false; p.look()
+  assert.deepEqual([p.edit, p.win.v, log.includes('jogo')], [false, false, false]); p.set({ on: false })
+})
+test('atalhos: recusa tecla solta e atalhos iguais, aceita os outros', () => {
+  const { p } = fake()
+  for (const bad of ['A', 'Shift+A', 'Control', 'Control+Escape', '', 'Control+F9']) assert.ok(p.setKey('show', bad), bad)
+  assert.equal(p.keys.show, 'Control+F10')
+  for (const ok of ['F9', 'Alt+Shift+M', 'Control+num5', 'Insert']) assert.equal(p.setKey('show', ok), '', ok)
+  const at = (s, ...codes) => pressed(s, (c) => codes.includes(c))
+  assert.ok(at('F9', F9) && at('Control+num5', CTRL, 0x65) && at('Alt+Shift+M', 0x12, SHIFT, 77) && at('Insert', 0x2d)); assert.ok(!at('F9', CTRL, F9))
 })
