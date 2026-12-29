@@ -8,6 +8,7 @@ const GetClassNameW = u.func('int __stdcall GetClassNameW(intptr_t, _Out_ uint16
 const GetWindowTextW = u.func('int __stdcall GetWindowTextW(intptr_t, _Out_ uint16_t *, int)')
 const GetWindowRect = u.func('int __stdcall GetWindowRect(intptr_t, _Out_ int32_t *)')
 const GetAsyncKeyState = u.func('int16_t __stdcall GetAsyncKeyState(int)')
+const SwitchToThisWindow = u.func('void __stdcall SwitchToThisWindow(intptr_t, int)')
 const SetForegroundWindow = u.func('int __stdcall SetForegroundWindow(intptr_t)')
 
 const text = (fn, h) => { const b = new Uint16Array(128); return String.fromCharCode(...b.subarray(0, fn(h, b, 128))) }
@@ -28,4 +29,4 @@ function rect(hwnd) {
   return GetWindowRect(hwnd, r) ? { x: r[0], y: r[1], width: r[2] - r[0], height: r[3] - r[1] } : null
 }
 
-module.exports = { look, rect, down: (vk) => GetAsyncKeyState(vk) < 0, focus: (hwnd) => SetForegroundWindow(hwnd) }
+module.exports = { look, rect, down: (vk) => GetAsyncKeyState(vk) < 0, focus: (hwnd) => SetForegroundWindow(hwnd), switchTo: (hwnd) => SwitchToThisWindow(hwnd, 1) }

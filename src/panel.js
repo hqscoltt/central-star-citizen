@@ -55,13 +55,14 @@ function pressed(shortcut, down) {
 const limit = (n, min, max) => Math.min(max, Math.max(min, Math.round(n)))
 
 /**
- * A caixa só aparece com o jogo na frente. O modo de ajuste cobre a tela, recebe o mouse e mostra as opções.
+ * A caixa só aparece com o jogo na frente. O atalho e o botão da Central ligam e desligam a mesma coisa (on),
+ * por isso os atalhos são lidos mesmo com a sobreposição desligada. O modo de ajuste cobre a tela, recebe o mouse e mostra as opções.
  * read() devolve { missions }; eyes são as perguntas ao Windows (game-window.js).
  */
 class Panel {
   constructor({ read, save = () => {}, changed = () => {}, note = () => {}, electron = require('electron'), eyes = null }) {
     Object.assign(this, {
-      read, save, changed, note, e: electron, eyes, on: false, box: null, opacity: 82, zoom: 100, edit: false, hidden: false, game: false, last: '',
+      read, save, changed, note, e: electron, eyes, on: false, box: null, opacity: 82, zoom: 100, edit: false, game: false, last: '',
       keys: { show: SHORTCUT, config: CONFIG }, held: {}, fired: {}
     })
     electron.ipcMain?.on('painel', (ev, m) => { if (this.alive() && ev.sender === this.win.webContents && this.edit) this.command(m || {}) })
@@ -73,7 +74,7 @@ class Panel {
   setKey(name, next) {
     if (!VALID.test(next)) return 'Use uma tecla F, ou Ctrl ou Alt com outra tecla.'
     if (Object.entries(this.keys).some(([k, v]) => k !== name && v === next)) return 'Os dois atalhos da sobreposição não podem ser iguais.'
-    const was = this.game && this.on
+    const was = this.game
     if (was) this.bind(false)
     this.keys[name] = next
     if (was) this.bind(true)
@@ -85,19 +86,22 @@ class Panel {
     if (Number.isFinite(opacity)) this.opacity = limit(opacity, 0, 100)
     if (Number.isFinite(zoom)) this.zoom = limit(zoom, 80, 160)
     if (box !== undefined) this.box = box
-    if (on === true && !this.on) {
-      this.eyes ||= require('./game-window')
-      this.on = true
-      this.hidden = false
-      this.open()
-      this.watch = setInterval(() => this.look(), 30)
-    }
-    if (on === false && this.on) { this.close(); return }
-    if (!this.on) return
+    if (typeof on === 'boolean') this.on = on
     if (typeof edit === 'boolean' && edit !== this.edit) this.setEdit(edit)
     else this.sync()
     this.tick()
   }
+
+  /** Começa a escutar os atalhos. Roda enquanto a Central estiver aberta. */
+  start() {
+    this.eyes ||= require('./game-window')
+    this.watch = setInterval(() => this.look(), 30)
+  }
+
+  /** Liga ou desliga de dentro do jogo e avisa a Central, para o botão acompanhar. */
+  turn(on) { this.on = on; this.store(); this.sync(); this.tick(); this.changed() }
+
+  store() { this.save({ on: this.on, box: this.box, opacity: this.opacity, zoom: this.zoom }) }
 
   /** Roda 33 vezes por segundo: vê se o jogo está na frente e se um atalho foi apertado. */
   look() {
@@ -130,8 +134,11 @@ class Panel {
     if (Date.now() - (this.fired[name] || 0) < 350) return
     this.fired[name] = Date.now()
     this.note(`atalho ${name} (${from})`)
-    if (name === 'show') { this.hidden = !this.hidden; this.sync(); this.tick() }
-    if (name === 'config') this.setEdit(!this.edit)
+    if (name === 'show') this.turn(!this.on)
+    if (name === 'config') {
+      if (!this.edit && !this.on) this.turn(true)
+      this.setEdit(!this.edit)
+    }
     if (name === 'esc' && this.edit) this.setEdit(false)
   }
 
@@ -151,7 +158,8 @@ class Panel {
   }
 
   setEdit(on, back = true) {
-    if (on === this.edit || !this.alive()) return
+    if (on === this.edit) return
+    if (on && !this.alive()) this.open()
     const w = this.win
     this.edit = on
     this.focused = false
@@ -163,10 +171,12 @@ class Panel {
     w.setSkipTaskbar(true)
     this.sync()
     this.tick()
-    setTimeout(() => this.alive() && w.setOpacity(1), 70)
+    setTimeout(() => { if (!w.isDestroyed()) w.setOpacity(1) }, 70)
     if (on) {
       w.show()
       w.focus()
+      // O Windows pode negar o foco a quem não está na frente: pede do jeito do Alt + Tab. Se negar de novo, a tela pede um clique.
+      if (!this.eyes.look().own) this.eyes.switchTo(Number(w.getNativeWindowHandle().readBigInt64LE()))
       setTimeout(() => this.edit && this.note(this.eyes.look().own ? 'ajuste aberto com o mouse' : 'ajuste aberto, mouse ainda no jogo'), 500)
     } else {
       if (back && this.fromGame) this.eyes.focus(this.gameWindow)
@@ -183,16 +193,17 @@ class Panel {
     }
     if (kind === 'opacidade' && Number.isFinite(value)) this.opacity = limit(value, 0, 100)
     if (kind === 'texto' && Number.isFinite(value)) this.zoom = limit(value, 80, 160)
-    if (kind === 'mostrar') this.hidden = !value
+    if (kind === 'mostrar') this.on = !!value
     if (kind === 'padrao') Object.assign(this, { box: null, opacity: 82, zoom: 100 })
-    this.save({ box: this.box, opacity: this.opacity, zoom: this.zoom })
+    this.store()
     this.tick()
   }
 
   /** Mostra, esconde e posiciona na hora, sem esperar a leitura do log. */
   sync() {
-    if (!this.alive()) return
-    const w = this.win, show = this.edit || (this.game && !this.hidden)
+    if (!this.on && !this.edit) { this.shut(); return }
+    if (!this.alive()) this.open()
+    const w = this.win, show = this.edit || this.game
     if (show) w.setBounds(this.edit ? this.area() : place(this.box, this.area()))
     if (show !== w.isVisible()) show ? w.showInactive() : w.hide()
     if (show) this.raise()
@@ -216,7 +227,7 @@ class Panel {
 
   /** Atualiza o texto. O log só é lido quando a caixa está na tela. */
   async tick() {
-    if (!this.alive() || !(this.edit || (this.game && !this.hidden))) return
+    if (!this.alive() || !(this.edit || (this.game && this.on))) return
     this.draw()
     if (this.busy) { this.again = true; return }
     this.busy = true
@@ -233,7 +244,7 @@ class Panel {
     if (!this.alive() || !this.missions && !this.edit) return
     const a = this.area(), b = place(this.box, a), real = panelView({ missions: this.missions || [] })
     const view = {
-      ...(!real.title && this.edit ? SAMPLE : real), edit: this.edit, hidden: this.hidden, opacity: this.opacity, zoom: this.zoom,
+      ...(!real.title && this.edit ? SAMPLE : real), edit: this.edit, on: this.on, opacity: this.opacity, zoom: this.zoom,
       low: b.y + b.height / 2 > a.y + a.height / 2, box: { ...b, x: b.x - a.x, y: b.y - a.y }, min: MIN,
       keys: { show: keyName(this.keys.show), config: keyName(this.keys.config) }
     }
@@ -241,12 +252,19 @@ class Panel {
     if (json !== this.last) { this.last = json; this.win.webContents.send('painel', view) }
   }
 
+  /** Fecha só a janela: desligada, ela não ocupa memória. */
+  shut() {
+    clearInterval(this.timer)
+    if (this.alive()) this.win.destroy()
+    this.win = null
+    this.last = ''
+  }
+
   close() {
     if (this.game) this.bind(false)
-    clearInterval(this.timer)
     clearInterval(this.watch)
-    if (this.alive()) this.win.destroy()
-    Object.assign(this, { win: null, on: false, edit: false, game: false, last: '', held: {} })
+    this.shut()
+    Object.assign(this, { on: false, edit: false, game: false, held: {} })
   }
 }
 

@@ -1,13 +1,13 @@
 {
   "name": "central-star-citizen",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Tradução, notícias e guia de blueprints do Star Citizen em português",
   "author": "hqscoltt",
   "license": "MIT",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-force-exit test/*.test.js",
     "dist": "electron-builder --win nsis"
   },
   "devDependencies": {

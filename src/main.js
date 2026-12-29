@@ -454,15 +454,15 @@ else {
     try { fs.writeFileSync(diary, '') } catch { /* sem registro */ }
     panel = new Panel({
       read: () => api.missions(),
-      save({ box, opacity, zoom }) { Object.assign(settings, { panelBox: box, panelOpacity: opacity, panelZoom: zoom }); saveJson('settings.json', settings) },
+      save({ on, box, opacity, zoom }) { Object.assign(settings, { panel: on, panelBox: box, panelOpacity: opacity, panelZoom: zoom }); saveJson('settings.json', settings) },
       changed: () => tell('jogo'),
       note(text) { if (lines++ < 500) fs.appendFile(diary, `${new Date().toLocaleTimeString('pt-BR')} ${text}\n`, () => {}) }
     })
     // Fechar a Central fecha o painel junto.
-    win.on('closed', () => panel.set({ on: false }))
+    win.on('closed', () => panel.close())
     panel.setKey('show', settings.panelKey)
     panel.setKey('config', settings.panelConfigKey)
-    try { panel.set({ on: settings.panel, opacity: settings.panelOpacity, zoom: settings.panelZoom, box: settings.panelBox }) } catch (e) { console.error('sobreposição', e) }
+    try { panel.start(); panel.set({ on: settings.panel, opacity: settings.panelOpacity, zoom: settings.panelZoom, box: settings.panelBox }) } catch (e) { console.error('sobreposição', e) }
   })
   app.on('window-all-closed', () => app.quit())
 }

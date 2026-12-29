@@ -50,11 +50,12 @@ function fake() {
     constructor() { this.v = false; this.webContents = { on() {}, setWindowOpenHandler() {}, send: (_c, v) => { log.view = v } } }
     isDestroyed() { return false } isVisible() { return this.v } show() { this.v = true } showInactive() { this.v = true } hide() { this.v = false }
     setBounds(b) { this.b = b } setIgnoreMouseEvents(x) { this.ignore = x } focus() { log.push('foco') } destroy() { log.push('fechou') }
-    loadFile() {} setOpacity() {} setFocusable() {} setSkipTaskbar() {} setAlwaysOnTop() {} moveTop() {}
+    loadFile() {} setOpacity() {} setFocusable() {} setSkipTaskbar() {} getNativeWindowHandle() { return Buffer.alloc(8) } setAlwaysOnTop() {} moveTop() {}
   }
   const electron = { BrowserWindow: W, screen: { getPrimaryDisplay: () => D, getDisplayMatching: () => D, screenToDipRect: (_w, r) => r }, globalShortcut: { register: (k, f) => bound.set(k, f), unregister: (k) => bound.delete(k) } }
-  const eyes = { look: () => ({ ...front }), down: (c) => keys.has(c), rect: () => D.bounds, focus: () => log.push('jogo') }
+  const eyes = { look: () => ({ ...front }), down: (c) => keys.has(c), rect: () => D.bounds, focus: () => log.push('jogo'), switchTo: () => log.push('troca') }
   const saved = [], p = new Panel({ read: async () => ({ missions: [] }), electron, eyes, save: (x) => saved.push(x) })
+  p.eyes = eyes
   const press = (...codes) => { p.fired = {}; codes.forEach((c) => keys.add(c)); p.look(); keys.clear(); p.look() }
   return { p, log, front, bound, saved, press }
 }
@@ -64,13 +65,13 @@ test('sobreposição: só aparece com o jogo na frente, e o atalho só vale nele
   const { p, front, bound, press } = fake()
   p.set({ on: false }); assert.ok(!p.win)
   p.set({ on: true }); p.look(); assert.equal(p.win.v, false); assert.equal(bound.size, 0)
-  press(CTRL, F10); press(CTRL, F9); assert.deepEqual([p.hidden, p.edit], [false, false])
+  press(CTRL, F10); press(CTRL, F9); assert.deepEqual([p.on, p.edit], [true, false])
   front.game = true; p.look(); assert.equal(p.win.v, true); assert.equal(bound.size, 2)
-  press(CTRL, F10); assert.equal(p.win.v, false)
-  press(CTRL, SHIFT, F10); press(F10); assert.equal(p.win.v, false)
+  press(CTRL, F10); assert.equal(p.win, null)
+  press(CTRL, SHIFT, F10); press(F10); assert.equal(p.win, null)
   press(CTRL, F10); assert.equal(p.win.v, true)
   // O mesmo aperto pelos dois caminhos vale uma vez.
-  p.fired = {}; bound.get('Control+F10')(); bound.get('Control+F10')(); assert.equal(p.win.v, false)
+  p.fired = {}; bound.get('Control+F10')(); bound.get('Control+F10')(); assert.equal(p.on, false)
   press(CTRL, F10); front.game = false; p.look(); assert.equal(p.win.v, false); assert.equal(bound.size, 0)
   p.set({ on: false }); assert.equal(p.win, null)
 })
@@ -80,7 +81,7 @@ test('sobreposição: ajuste recebe o mouse, salva e devolve o foco ao jogo', ()
   assert.deepEqual([p.edit, p.win.ignore, p.win.b.width], [true, false, 1920]); assert.ok(log.includes('foco'))
   Object.assign(front, { game: false, own: true }); p.look(); assert.equal(p.win.v, true)
   p.command({ kind: 'caixa', value: { x: 100, y: 200, width: 500, height: 300 } }); p.command({ kind: 'opacidade', value: 30 }); p.command({ kind: 'texto', value: 999 }); p.command({ kind: 'caixa', value: { x: 'a' } })
-  assert.deepEqual(saved.at(-1), { box: { x: 100, y: 200, width: 500, height: 300 }, opacity: 30, zoom: 160 })
+  assert.deepEqual(saved.at(-1), { on: true, box: { x: 100, y: 200, width: 500, height: 300 }, opacity: 30, zoom: 160 })
   press(0x1b); assert.deepEqual([p.edit, p.win.ignore, log.at(-1)], [false, true, 'jogo'])
   // Alt + Tab para outro programa fecha o ajuste sem puxar o jogo de volta.
   Object.assign(front, { game: true, own: false }); p.look(); assert.deepEqual(p.win.b, { x: 100, y: 200, width: 500, height: 300 })
@@ -94,4 +95,13 @@ test('atalhos: recusa tecla solta e atalhos iguais, aceita os outros', () => {
   for (const ok of ['F9', 'Alt+Shift+M', 'Control+num5', 'Insert']) assert.equal(p.setKey('show', ok), '', ok)
   const at = (s, ...codes) => pressed(s, (c) => codes.includes(c))
   assert.ok(at('F9', F9) && at('Control+num5', CTRL, 0x65) && at('Alt+Shift+M', 0x12, SHIFT, 77) && at('Insert', 0x2d)); assert.ok(!at('F9', CTRL, F9))
+})
+test('sobreposição: desligada na Central, o atalho liga no jogo e o botão acompanha', () => {
+  const { p, front, saved, press } = fake(); let told = 0; p.changed = () => told++
+  p.set({ on: true }); front.game = true; p.look(); p.set({ on: false }); assert.equal(p.win, null)
+  press(CTRL, F10); assert.deepEqual([p.win.v, saved.at(-1).on, told], [true, true, 1])
+  press(CTRL, F10); assert.deepEqual([p.win, saved.at(-1).on, told], [null, false, 2])
+  // Configurar com ela desligada liga e abre o ajuste.
+  press(CTRL, F9); assert.deepEqual([p.on, p.edit, p.win.v], [true, true, true])
+  p.command({ kind: 'mostrar', value: false }); assert.equal(p.win.v, true); press(CTRL, F9); assert.deepEqual([p.on, p.win], [false, null]); p.close()
 })

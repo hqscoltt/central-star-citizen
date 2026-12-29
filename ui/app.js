@@ -96,35 +96,116 @@ async function loadBlueprints() {
   drawBlueprints()
 }
 
+const KINDS = [
+  ['nave', 'Armas de nave', 'M3 12h9M12 9h5l4 3-4 3h-5zM5 8v8'],
+  ['comp', 'Componentes', 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4'],
+  ['arma', 'Armas', 'M3 8h18v4h-8l-2 5H7l1-5H3z'],
+  ['mun', 'Munição e acessórios', 'M7 21V9l2-5 2 5v12zM14 21V9l2-5 2 5v12z'],
+  ['roupa', 'Armaduras e roupas', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],
+  ['mina', 'Mineração e módulos', 'M12 3l8 6-8 12L4 9zM4 9h16'],
+  ['outro', 'Outros', 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10']
+]
+const COMPONENT = /^([CIMS])(\d)([A-D]) /
+/** O jogo não diz o tipo nesta lista: ele sai do nome da peça. */
+function kindOf(name) {
+  if (COMPONENT.test(name)) return 'comp'
+  if (/\b(Mining Laser|Module|Tractor Beam|Ore Pod|Canister)\b/i.test(name)) return 'mina'
+  if (/\b(Magazine|Battery|Drum|Ammo|Refill|Flashlight|Laser Pointer)\b|\d+x |Compensator|Stabilizer|Suppressor/i.test(name)) return 'mun'
+  if (/\b(Rifle|Pistol|SMG|LMG|HMG|Shotgun|Sniper|Crossbow|Launcher|Railgun|Knife|Grenade)\b/i.test(name)) return 'arma'
+  if (/\b(Core|Arms|Legs|Helmet|Suit|Undersuit|Backpack|Flightsuit|Armor|Jacket|Shirt|Trousers|Shoes)\b/i.test(name)) return 'roupa'
+  return /\b(Cannon|Repeater|Gatling|Scattergun|Missile|Turret)\b/i.test(name) ? 'nave' : 'outro'
+}
+/** Código do nome: classe, tamanho e grau. O C serve para duas classes, então fica sem. */
+function componentText(name) {
+  const m = name.match(COMPONENT)
+  return m ? [{ I: 'industrial', M: 'militar', S: 'furtivo' }[m[1]], `tamanho ${m[2]}`, `grau ${m[3]}`].filter(Boolean).join(', ') : ''
+}
+const icon = (kind) => svg('svg', { viewBox: '0 0 24 24', class: 'kicon', 'aria-hidden': 'true' }, svg('path', { d: KINDS.find(([k]) => k === kind)[2] }))
+const HOLES = { location: 'local', address: 'local', destination: 'destino', targetname: 'alvo', item: 'item' }
+/** Título para ler: troca os códigos do jogo e avisa quando a missão não tem nome no arquivo. */
+function sourceTitle(t) {
+  if (/\bDesc\b/.test(t)) return `Missão sem nome no arquivo do jogo (${t.split(' ')[0]})`
+  return cleanTitle(t).replace(/\[([A-Za-z]+)\d*\]/g, (all, n) => HOLES[n.toLowerCase()] ? `[${HOLES[n.toLowerCase()]}]` : all)
+}
+const levelsOf = (text) => [...(text || '').matchAll(/([\p{L} ]*?)\s*(\d)\/7/gu)].map(([, name, n]) => ({ name: name.trim() || 'Geral', n: Number(n) }))
+let bpKind = '', bpPick = '', bpShown = '', bpLimit = 60, bpOwned
+
+/** Missões do blueprint, da menos difícil para a mais difícil. Versões iguais no texto aparecem uma vez. */
+function bpMissions(i) {
+  const seen = new Map(i.missions.map((m) => { const x = bp.missions[m]; return [[x.title, x.type, x.difficulty, x.chance].join('|'), x] }))
+  return [...seen.values()].map((m) => { const levels = levelsOf(m.difficulty); return { ...m, levels, hard: levels.length ? levels.reduce((s, l) => s + l.n, 0) / levels.length : 9 } }).sort((a, b) => a.hard - b.hard)
+}
+
 function drawBlueprints() {
   if (!bp) return
   const q = $('bpSearch').value.trim().toLowerCase(), f = $('bpFilter').value
   const want = new Set(st.want), own = new Set(st.own)
-  const list = bp.items.filter((i) =>
+  for (const i of bp.items) i.kind ||= kindOf(i.name)
+  const found = bp.items.filter((i) =>
     (!q || i.name.toLowerCase().includes(q) || i.missions.some((m) => bp.missions[m].title.toLowerCase().includes(q))) &&
     (!f || (f === 'want' ? want.has(i.name) : f === 'own' ? own.has(i.name) : !own.has(i.name))))
-  $('bpCount').textContent = list.length ? `${list.length} blueprints em ${new Set(list.flatMap((i) => i.missions)).size} missões. Você já tem ${own.size}.${list.length > 100 ? ' Mostrando os 100 primeiros; use a busca.' : ''}` : 'Nenhum blueprint com esse filtro.'
-  $('bpList').replaceChildren(...list.slice(0, 100).map((i) => {
-    const mark = (key, text, set) => {
-      const b = el('button', { textContent: text })
-      b.setAttribute('aria-pressed', set.has(i.name))
-      b.onclick = () => run(b, async () => {
-        set.has(i.name) ? set.delete(i.name) : set.add(i.name)
-        st[key] = [...set]
-        await api('saveSettings', { [key]: st[key] })
-        drawBlueprints()
-      })
-      return b
-    }
-    // Várias missões têm versões iguais no texto; mostra cada combinação uma vez.
-    const seen = new Map(i.missions.map((m) => { const x = bp.missions[m]; return [[x.title, x.type, x.difficulty, x.chance].join('|'), x] }))
-    const details = el('ul', { hidden: true }, ...[...seen.values()].map((m) => el('li', {}, m.title,
-      el('span', { textContent: [m.type, m.difficulty, m.chance && `Blueprint: ${m.chance}`].filter(Boolean).join('. ') }), m.hostiles ? el('span', { textContent: `Hostis: ${m.hostiles}` }) : '')))
-    const toggle = el('button', { textContent: `Missões (${seen.size})` })
-    toggle.setAttribute('aria-expanded', 'false')
-    toggle.onclick = () => { details.hidden = !details.hidden; toggle.setAttribute('aria-expanded', !details.hidden) }
-    return el('div', { className: 'item' }, el('div', { className: 'row' }, el('b', { textContent: i.name }), el('div', { className: 'row' }, toggle, mark('want', 'Quero', want), mark('own', 'Já tenho', own))), details)
+  const list = found.filter((i) => !bpKind || i.kind === bpKind)
+  $('bpKinds').replaceChildren(...[['', 'Todos'], ...KINDS].map(([k, label]) => {
+    const b = el('button', { className: 'kind' }, k ? icon(k) : '', label, el('small', { textContent: k ? found.filter((i) => i.kind === k).length : found.length }))
+    b.setAttribute('aria-pressed', k === bpKind)
+    b.onclick = () => { bpKind = k; bpLimit = 60; drawBlueprints(); $('bpKinds').querySelector('[aria-pressed=true]').focus() }
+    return b
   }))
+  const have = bp.items.filter((i) => own.has(i.name)).length
+  $('bpCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'blueprint' : 'blueprints'}` : 'Nenhum blueprint com esse filtro.'
+  $('bpList').replaceChildren(...list.slice(0, bpLimit).map((i) => {
+    const b = el('button', { className: `bptile${own.has(i.name) ? ' own' : want.has(i.name) ? ' want' : ''}` }, icon(i.kind), el('span', {}, el('b', { textContent: i.name }), el('small', { textContent: own.has(i.name) ? 'Já tenho' : want.has(i.name) ? 'Quero' : KINDS.find(([k]) => k === i.kind)[1] })))
+    b.setAttribute('aria-pressed', i.name === bpPick)
+    b.onclick = () => {
+      bpPick = i.name
+      for (const x of $('bpList').children) x.setAttribute('aria-pressed', x === b)
+      drawBlueprint(want, own, have)
+    }
+    return b
+  }))
+  $('bpMore').hidden = list.length <= bpLimit
+  if (!list.some((i) => i.name === bpPick)) bpPick = list[0]?.name || ''
+  for (const [n, x] of [...$('bpList').children].entries()) x.setAttribute('aria-pressed', list[n].name === bpPick)
+  drawBlueprint(want, own, have)
+}
+
+function drawBlueprint(want, own, have) {
+  const i = bp.items.find((x) => x.name === bpPick)
+  if (!i) { $('bpDetail').replaceChildren(); bpShown = ''; return }
+  const isNew = bpShown !== i.name, all = bpMissions(i)
+  const mark = (key, text, set) => {
+    const b = el('button', { textContent: text })
+    b.dataset.mark = key
+    b.setAttribute('aria-pressed', set.has(i.name))
+    b.onclick = () => run(b, async () => {
+      set.has(i.name) ? set.delete(i.name) : set.add(i.name)
+      st[key] = [...set]
+      await api('saveSettings', { [key]: st[key] })
+      drawBlueprints()
+      $('bpDetail').querySelector(`[data-mark=${key}]`)?.focus()
+    })
+    return b
+  }
+  const total = ringOf(have, bp.items.length, bpOwned, String(have), `Você já tem ${have} de ${bp.items.length} blueprints`)
+  bpOwned = have
+  const box = el('article', { className: `contract active${isNew ? ' boot' : ''}${own.has(i.name) ? ' complete' : ''}` }, el('i', { className: 'beam' }),
+    el('div', { className: 'chead' }, el('div', { className: 'bpicon' }, icon(i.kind)),
+      el('div', { className: 'ctitle' }, el('p', { className: 'eyebrow' }, el('span', { className: 'state', textContent: KINDS.find(([k]) => k === i.kind)[1] }), componentText(i.name) ? el('span', { textContent: componentText(i.name) }) : ''), el('h4', { textContent: i.name }), el('div', { className: 'row' }, mark('want', 'Quero', want), mark('own', 'Já tenho', own)))),
+    el('div', { className: 'bpbody' },
+      el('h5', { textContent: `${all.length} ${all.length === 1 ? 'missão dá' : 'missões dão'} este blueprint` }),
+      ...all.map((m, n) => {
+        const d = el('details', { className: 'source', open: n === 0 }, el('summary', {}, el('span', {}, n === 0 && all.length > 1 && m.levels.length && m.hard < all[1].hard ? el('small', { textContent: 'Menos difícil' }) : '', sourceTitle(m.title))),
+          el('p', { className: 'chips' }, ...rewardTags(m.title).filter((t) => !/blueprint/i.test(t)).map((t) => el('span', { className: 'gain', textContent: t })), m.chance ? el('span', { textContent: `Blueprint: ${m.chance}` }) : ''),
+          m.levels.length ? el('div', { className: 'gauges' }, ...m.levels.map(gauge)) : '',
+          m.hostiles ? el('p', { className: 'foes', textContent: `Hostis: ${m.hostiles}` }) : '')
+        d.style.setProperty('--i', Math.min(n, 8))
+        return d
+      })),
+    el('div', { className: 'bpfoot' }, total, el('p', {}, el('b', { textContent: 'Sua coleção' }), `${have} de ${bp.items.length} blueprints marcados como "Já tenho"`)))
+  if (!isNew) { const open = [...$('bpDetail').querySelectorAll('details')].map((d) => d.open); box.querySelectorAll('details').forEach((d, n) => { d.open = open[n] }) }
+  $('bpDetail').replaceChildren(box)
+  if (isNew) $('bpDetail').scrollTop = 0
+  bpShown = i.name
 }
 
 // ---------- missões ----------
@@ -155,13 +236,17 @@ const progress = (m) => { const all = m.objectives.filter((o) => o.state !== 'wi
 const cleanTitle = (t) => t.replace(/\s*\[[^\]]*\b(?:XP|BP)\b[^\]]*\]/g, '').trim() || 'Missão sem nome no log'
 const rewardTags = (t) => [...t.matchAll(/\[([^\]]*\b(?:XP|BP)\b[^\]]*)\]/g)].map(([, x]) => x === 'BP' ? 'Blueprint' : /^BP\?$/.test(x) ? 'Talvez blueprint' : x)
 
-function ring(m, from) {
-  const { done, all } = progress(m), len = 2 * Math.PI * 26, at = (n) => all ? len * (1 - n / all) : len
+function ringOf(done, all, from, text, label) {
+  const len = 2 * Math.PI * 26, at = (n) => all ? len * (1 - n / all) : len
   const arc = svg('circle', { cx: 32, cy: 32, r: 26, class: 'arc', 'stroke-dasharray': len, 'stroke-dashoffset': at(from ?? 0) })
   requestAnimationFrame(() => requestAnimationFrame(() => arc.setAttribute('stroke-dashoffset', at(done))))
-  const box = el('div', { className: 'ring' }, svg('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, svg('circle', { cx: 32, cy: 32, r: 30.5, class: 'ticks' }), svg('circle', { cx: 32, cy: 32, r: 26, class: 'rail' }), arc), el('b', { textContent: `${done}/${all}` }))
-  box.setAttribute('role', 'img'); box.setAttribute('aria-label', `${done} de ${all} objetivos feitos`)
+  const box = el('div', { className: 'ring' }, svg('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, svg('circle', { cx: 32, cy: 32, r: 30.5, class: 'ticks' }), svg('circle', { cx: 32, cy: 32, r: 26, class: 'rail' }), arc), el('b', { textContent: text }))
+  box.setAttribute('role', 'img'); box.setAttribute('aria-label', label)
   return box
+}
+function ring(m, from) {
+  const { done, all } = progress(m)
+  return ringOf(done, all, from, `${done}/${all}`, `${done} de ${all} objetivos feitos`)
 }
 
 function gauge({ name, n }, k) {
@@ -245,7 +330,7 @@ on('pickRoot', async () => { await api('pickRoot'); await refresh() })
 on('findGame', async () => { const root = await api('findGame'); await refresh(); toast(root ? 'Jogo encontrado.' : 'Não achei o Star Citizen nos discos deste PC.', !root) }, 'Procurando...')
 on('shaders', async () => { const r = await api('clearShaders'); if (!r.canceled) toast(r.failed ? 'Alguns shaders estavam em uso. Feche o jogo e tente de novo.' : r.removed ? 'Shaders limpos.' : 'Não havia shaders para limpar.', !!r.failed) })
 // ---------- sobreposição ----------
-const KEYS = { show: { id: 'tecla', st: 'panelKey', note: 'Funciona dentro do jogo.' }, config: { id: 'tecla2', st: 'panelConfigKey', note: 'Opacidade, tamanho e posição, sem sair do jogo.' } }
+const KEYS = { show: { id: 'tecla', st: 'panelKey', note: 'Dentro do jogo, faz o mesmo que o botão acima.' }, config: { id: 'tecla2', st: 'panelConfigKey', note: 'Opacidade, tamanho e posição, sem sair do jogo.' } }
 let keyWait = ''
 /** Traduz a tecla apertada para o nome que o Windows usa. */
 function shortcutOf(e) {
@@ -291,7 +376,8 @@ $('opaco').oninput = () => { st.panelOpacity = Number($('opaco').value); drawPan
 $('auto').onchange = () => run(null, () => api('saveSettings', { autoUpdate: $('auto').checked }))
 $('variant').onchange = () => run(null, async () => { await api('saveSettings', { variant: $('variant').value }); bp = null; await refresh(); toast('Clique em Atualizar na tela Início para trocar.') })
 document.querySelectorAll('[data-link]').forEach((b) => { b.onclick = () => run(b, () => api('openLink', { id: b.dataset.link })) })
-$('bpSearch').oninput = debounce(drawBlueprints, 150); $('bpFilter').onchange = drawBlueprints
+$('bpSearch').oninput = debounce(() => { bpLimit = 60; drawBlueprints() }, 150); $('bpFilter').onchange = () => { bpLimit = 60; drawBlueprints() }
+on('bpMore', () => { bpLimit += 60; drawBlueprints() })
 
 // ---------- notícias e sininho ----------
 let news = {}, newsTab = 'comunidade'

@@ -79,11 +79,12 @@
 
   <section id="blueprints" hidden>
     <header><h2>Blueprints</h2><div class="row"><button id="scmdb">Abrir SCMDB</button><button id="scmdbCopy">Copiar tradução do SCMDB</button></div></header>
-    <p class="note">Veja qual missão dá o blueprint que você procura. No SCMDB, clique no globo, cole o link copiado e aperte Enter para ver o site em português.</p>
-    <div class="row"><input id="bpSearch" type="search" placeholder="Blueprint ou missão" aria-label="Buscar blueprint ou missão">
-      <select id="bpFilter" aria-label="Mostrar"><option value="">Todos</option><option value="want">Quero</option><option value="own">Já tenho</option><option value="missing">Ainda não tenho</option></select></div>
-    <p class="count" id="bpCount" role="status"></p>
-    <div id="bpList" class="list"></div>
+    <p class="note">Escolha um blueprint para ver quais missões dão ele. No SCMDB, clique no globo, cole o link copiado e aperte Enter para ver o site em português.</p>
+    <div id="bpKinds" role="group" aria-label="Tipo de blueprint"></div>
+    <div class="row bptools"><input id="bpSearch" type="search" placeholder="Blueprint ou missão" aria-label="Buscar blueprint ou missão">
+      <select id="bpFilter" aria-label="Mostrar"><option value="">Todos</option><option value="want">Quero</option><option value="own">Já tenho</option><option value="missing">Ainda não tenho</option></select>
+      <p id="bpCount" role="status"></p></div>
+    <div class="bpgrid"><div><div id="bpList"></div><button id="bpMore" hidden>Mostrar mais</button></div><div id="bpDetail"></div></div>
   </section>
 
   <section id="ajustes" hidden>
@@ -97,7 +98,7 @@
     <h3>Sobreposição no jogo</h3>
     <p class="note">Mostra a missão em português por cima do jogo, mesmo com o jogo em inglês. Deixe o jogo em janela sem bordas.</p>
     <div class="field"><label for="painel">Sobreposição ligada</label><input type="checkbox" id="painel"><span class="grow muted">Aparece só quando o jogo está na frente.</span></div>
-    <div class="field"><span>Mostrar e esconder</span><kbd id="tecla"></kbd><span class="grow muted" id="teclaNota"></span><button id="trocaTecla">Trocar atalho</button></div>
+    <div class="field"><span>Ligar e desligar</span><kbd id="tecla"></kbd><span class="grow muted" id="teclaNota"></span><button id="trocaTecla">Trocar atalho</button></div>
     <div class="field"><span>Configurar no jogo</span><kbd id="tecla2"></kbd><span class="grow muted" id="tecla2Nota"></span><button id="trocaTecla2">Trocar atalho</button></div>
     <div class="field"><label for="opaco">Opacidade do fundo</label><input type="range" class="slider" id="opaco" min="0" max="100"><output id="opacoN" for="opaco"></output></div>
     <div class="field"><span>Posição e tamanho</span><span class="grow muted">Abre a mesma tela de ajuste do jogo.</span><button id="padraoPainel">Voltar ao padrão</button><button id="moverPainel">Mover e redimensionar</button></div>

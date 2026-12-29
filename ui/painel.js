@@ -30,7 +30,7 @@ window.onPainel((v) => {
   if (!v.edit) { grab = null; frame.removeAttribute('style') } else if (!grab) { box = v.box; layout() }
   if (document.activeElement !== $('opacidade') || !v.edit) level('opacidade', v.opacity)
   if (document.activeElement !== $('texto') || !v.edit) level('texto', v.zoom)
-  $('mostrar').checked = !v.hidden
+  $('mostrar').checked = v.on
   $('teclas').textContent = `${v.keys.show} mostra e esconde. ${v.keys.config} ou Esc fecha esta tela.`
   drawBox(v)
   focusHint()
