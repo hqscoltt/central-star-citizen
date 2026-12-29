@@ -1,0 +1,79 @@
+{
+ "visto": 21505,
+ "comunidade": [
+  {
+   "title": "Alpha 5.0: New Horizons",
+   "body": "A terraformação Genesis transformou Nyx I, e agora é a sua vez de explorar. Ajude os colonos, encontre riquezas e proteja esse mundo renascido.",
+   "action": "Explorar",
+   "url": "https://robertsspaceindustries.com/comm-link/transmission/21460-Alpha-50-New-Horizons",
+   "image": "https://robertsspaceindustries.com/i/cbcd0aa3acdff21eecbc0a601c6f0c3eab043fe9/resize(358,286,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResf1ErexN9e5x96DuUk2FpBfV76BgiDqVbc)/source.webp",
+   "overlay": "https://robertsspaceindustries.com/i/c8deffe34e77842ab0f4f9bf05ee160c51d465b0/resize(408,336,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjReskCiCx9EiMG85VPqbWU33FWitecCE5WQgn)/source.png"
+  },
+  {
+   "title": "Luminalia 2956",
+   "body": "O brilho suave das lâmpadas cerimoniais volta a iluminar o universo. Participe da festa com o seu Souli escolhido.",
+   "action": "Hora de brilhar",
+   "url": "https://robertsspaceindustries.com/comm-link/transmission/21461-Luminalia-2956",
+   "image": "https://robertsspaceindustries.com/i/b82f7ca07f2157030a37daac977f248874762502/resize(358,286,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResjHvCaN84wU3JXAzPo6WHUCejAArbVMfrN)/source.webp",
+   "overlay": "https://robertsspaceindustries.com/i/04799c8a9145e7ce1b97ae638a5d07a61926bc56/resize(408,336,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjReskukYCVQ8wedJ8yLTpUWeGuX7R68wPdXrN)/source.png"
+  },
+  {
+   "title": "Pesquisa social do Star Citizen",
+   "body": "Ajude a definir como você se comunica, se conecta e se organiza com outras pessoas pelo universo.",
+   "action": "Responder pesquisa",
+   "url": "https://robertsspaceindustries.com/spectrum/community/SC/forum/4/thread/star-citizen-social-survey",
+   "image": "https://robertsspaceindustries.com/i/af6580b01716c854ce86b7b2f181ff42c0956cf3/resize(358,286,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResjf1Nh2yYm4Qa1wuGXNxN5z7PtWy8QjvvJ)/source.webp",
+   "overlay": "https://robertsspaceindustries.com/i/8e2fd6a98045c69ba2e51d4825aa93038c39fa22/resize(408,336,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjReskqtTwSEb9kMLeeudLcgDqvsSD6MzsXrMC)/source.png"
+  },
+  {
+   "title": "Conteúdo da comunidade",
+   "body": "Veja e compartilhe o que a comunidade cria no Community Hub.",
+   "action": "Community Hub",
+   "url": "https://robertsspaceindustries.com/community-hub",
+   "image": "https://robertsspaceindustries.com/i/3b9922d918a77296870bbd23d28c835abf144e77/resize(358,286,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResjHcFANgkFKyzVnBiyTUVLHjwnkMZ4wpS2)/source.webp",
+   "overlay": "https://robertsspaceindustries.com/i/02b970eef7c6f21cc7d3ce29745d66339dec91f5/resize(408,336,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjReseSMT8jD2B7EReubTPurAXAofGRHaqjATG)/source.png"
+  },
+  {
+   "title": "Mostre o caminho: seja um guia",
+   "body": "Para jogadores experientes que querem ajudar novos pilotos.",
+   "action": "Sistema de guias",
+   "url": "https://robertsspaceindustries.com/spectrum/guide",
+   "image": "https://robertsspaceindustries.com/i/c04debb9931d62d6d63936d74c79d18b460672fe/resize(358,286,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjReskqvvS2NsERiSdeJC968PgA2XwSpgg4rqU)/source.webp",
+   "overlay": "https://robertsspaceindustries.com/i/d7ff6464c679d12c53c693bc0ff1107e36a609ee/resize(408,336,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResjHZrD3enc2nh5ZcA7Z7gnESbWyVad2reS)/source.png"
+  },
+  {
+   "title": "Entre na conversa",
+   "body": "Converse com outros jogadores no Spectrum, o chat e fórum oficial.",
+   "action": "Spectrum",
+   "url": "https://robertsspaceindustries.com/spectrum/community/SC",
+   "image": "",
+   "overlay": ""
+  }
+ ],
+ "novatos": [
+  {
+   "title": "Aprenda a jogar",
+   "body": "A página de boas-vindas reúne guias, tutoriais e muito material para quem está começando.",
+   "action": "Página de boas-vindas",
+   "url": "https://robertsspaceindustries.com/en/playstarcitizen",
+   "image": "https://robertsspaceindustries.com/i/c61e5475a0411dcf4835f7e3c8c9833518f288be/resize(358,286,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResj7QAu18u5N4Xt9iJuVDCpfuxHVRrokW1U)/source.webp",
+   "overlay": "https://robertsspaceindustries.com/i/7069b97db7f720e219cecdc1625e5cba11b7c2e1/resize(408,336,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjReseSLGUg3JofyhvsjHfwRWniaDjfwvjwjNE)/source.png"
+  },
+  {
+   "title": "Encontre um guia",
+   "body": "Peça a ajuda de um jogador experiente para aprender o básico ou melhorar suas habilidades.",
+   "action": "Sistema de guias",
+   "url": "https://robertsspaceindustries.com/spectrum/guide",
+   "image": "",
+   "overlay": ""
+  },
+  {
+   "title": "Saiba mais",
+   "body": "Encontre soluções para os problemas que aparecerem, em artigos e guias.",
+   "action": "Base de conhecimento",
+   "url": "https://support.robertsspaceindustries.com/hc/en-us",
+   "image": "",
+   "overlay": ""
+  }
+ ]
+}
