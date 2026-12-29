@@ -3,7 +3,7 @@ const panelBox = document.getElementById('box')
 function drawBox(v) {
   if (!v.title) { panelBox.replaceChildren(el('h1', '', 'Nenhuma missão em andamento'), el('p', 'dim', 'Aceite uma missão e ela aparece aqui.')); return }
   panelBox.replaceChildren(
-    ...(v.tracked ? [el('p', 'dim', 'Rastreada no jogo')] : []),
+    ...(v.pinned ? [el('p', 'dim', 'Fixada')] : []),
     el('h1', '', v.title),
     ...(v.rewards.length ? [el('div', 'tags', ...v.rewards.map((t) => el('span', '', t)))] : []),
     ...(v.objectives.length ? [el('ul', '', ...v.objectives.map((o) => el('li', o.done ? 'done' : '', o.text)))] : []),

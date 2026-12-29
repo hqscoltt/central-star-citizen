@@ -105,3 +105,10 @@ test('sobreposição: desligada na Central, o atalho liga no jogo e o botão aco
   press(CTRL, F9); assert.deepEqual([p.on, p.edit, p.win.v], [true, true, true])
   p.command({ kind: 'mostrar', value: false }); assert.equal(p.win.v, true); press(CTRL, F9); assert.deepEqual([p.on, p.win], [false, null]); p.close()
 })
+
+test('a fixada fica na sobreposição mesmo com novidade em outra', () => {
+  const m = (title, touched, pinned) => ({ title, touched, pinned, state: 'active', objectives: [], blueprints: [], issues: [], reports: [] })
+  const v = panelView({ missions: [m('Nova', 9), m('Fixada', 1, true), m('Velha', 2)] })
+  assert.deepEqual([v.title, v.pinned, v.others], ['Fixada', true, ['Nova', 'Velha']])
+  assert.equal(panelView({ missions: [m('Nova', 9), { ...m('Fixada', 1, false), state: 'complete' }] }).title, 'Nova')
+})

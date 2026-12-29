@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://media.robertsspaceindustries.com https://robertsspaceindustries.com/i/ https://i.ytimg.com; font-src 'self'; media-src file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: file: https://media.robertsspaceindustries.com https://robertsspaceindustries.com/i/ https://i.ytimg.com; font-src 'self'; media-src file:">
 <title>Central Star Citizen</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -36,8 +36,9 @@
 <main>
   <div id="bg"></div>
   <section id="inicio" class="enter">
+    <div class="brand"><img id="logo" alt="Star Citizen" draggable="false" hidden><span><img src="marca.svg" alt="Central de Tradução" draggable="false"></span></div>
     <div class="hero">
-      <h2>Star Citizen<br>em português</h2>
+      <h2>Jogue em<br>português</h2>
       <div id="channels"></div>
     </div>
     <div class="news">
@@ -53,15 +54,15 @@
     </div>
     <div class="foot">
       <details><summary>E o risco de banimento?</summary>
-        <p class="note">A Central só coloca o arquivo de tradução na pasta que a própria RSI indicou e muda o idioma no <code class="inline">user.cfg</code>. Ela não toca na memória nem no processo do jogo, não aperta teclas e não muda nada com o jogo aberto. As missões vêm do <code class="inline">Game.log</code>, só para leitura. A sobreposição no jogo é opcional: uma janela comum do Windows por cima, só com texto. Ela pergunta ao Windows se o jogo está na frente e se o atalho dela foi apertado. A missão rastreada vem da telemetria oficial do jogo, só se você ligar em Ajustes: ela fica neste PC e a Central não manda comandos. Nenhum programa de terceiros tem garantia total, e a regra da RSI pode mudar.</p></details>
+        <p class="note">A Central só coloca o arquivo de tradução na pasta que a própria RSI indicou e muda o idioma no <code class="inline">user.cfg</code>. Ela não toca na memória nem no processo do jogo, não aperta teclas e não muda nada com o jogo aberto. As missões vêm do <code class="inline">Game.log</code>, só para leitura. A sobreposição no jogo é opcional: uma janela comum do Windows por cima, só com texto. Ela pergunta ao Windows se o jogo está na frente e se o atalho dela foi apertado. Nenhum programa de terceiros tem garantia total, e a regra da RSI pode mudar.</p></details>
       <p>Tradução feita por <b>Nxzzin</b> (Star Translator, licença MIT). <button class="link" data-link="nx">Página do projeto</button> &nbsp; <button class="link" data-link="apoiar">Apoiar o autor</button></p>
+      <p>Projeto de fãs, sem ligação oficial com a RSI. A marca Star Citizen é da Cloud Imperium.</p>
     </div>
   </section>
 
   <section id="missoes" hidden>
     <header><h2>Suas missões</h2><div class="row"><button id="painelMis" aria-pressed="false">Ligar sobreposição</button></div></header>
     <p id="misStatus" role="status"><i class="live"></i><span></span></p>
-    <p id="misHint" class="note" hidden>A Central pode seguir a missão que você rastreia no jogo. <button class="link" id="misTrack">Ligar em Ajustes</button></p>
     <div id="misTiles" role="group" aria-label="Escolher missão" hidden></div>
     <div id="misList"></div>
     <div class="shead"><h3>Bugs de missão que a RSI já reconheceu</h3><div class="row"><button data-link="issueCouncil">Issue Council</button><button data-link="spectrum">Fórum oficial</button></div></div>
@@ -96,10 +97,6 @@
     <div class="field"><span>Shaders</span><span class="grow muted">Limpar ajuda quando o jogo trava ou mostra gráficos quebrados depois de um patch.</span><button id="shaders">Limpar shaders</button></div>
     <div class="field"><label for="music">Música</label><input type="checkbox" id="music"><span class="grow muted">As mesmas do RSI Launcher, se ele estiver neste PC. Ela para quando você sai da janela da Central.</span></div>
     <div class="field"><label for="sounds">Sons dos botões</label><input type="checkbox" id="sounds"><span class="grow muted">O barulho ao passar o mouse e ao clicar.</span></div>
-    <h3 id="rastreada">Missão rastreada</h3>
-    <p class="note">Usa a telemetria oficial do Star Citizen para mostrar primeiro a missão que você está rastreando no jogo. A Central lê só isso, não manda comandos ao jogo, e nada sai deste PC.</p>
-    <div class="field"><label for="segue">Seguir a missão rastreada</label><input type="checkbox" id="segue"><span class="grow muted" id="segueNota"></span></div>
-    <div class="field"><label for="senha">Já uso a telemetria</label><input type="password" id="senha" class="grow" placeholder="Senha mostrada nas opções do jogo" autocomplete="off"><button id="usaSenha">Usar esta senha</button></div>
     <h3>Sobreposição no jogo</h3>
     <p class="note">Mostra a missão em português por cima do jogo, mesmo com o jogo em inglês. Deixe o jogo em janela sem bordas.</p>
     <div class="field"><label for="painel">Sobreposição ligada</label><input type="checkbox" id="painel"><span class="grow muted">Aparece só quando o jogo está na frente.</span></div>
@@ -108,7 +105,7 @@
     <div class="field"><label for="opaco">Opacidade do fundo</label><input type="range" class="slider" id="opaco" min="0" max="100"><output id="opacoN" for="opaco"></output></div>
     <div class="field"><span>Posição e tamanho</span><span class="grow muted">Abre a mesma tela de ajuste do jogo.</span><button id="padraoPainel">Voltar ao padrão</button><button id="moverPainel">Mover e redimensionar</button></div>
     <p class="count" id="version"></p>
-    <p class="count">Este é um programa de fãs, grátis, independente e não oficial. Não é aprovado nem mantido pela RSI ou pelo grupo Cloud Imperium. O conteúdo que não foi feito pelos autores ou usuários pertence aos seus donos.</p>
+    <p class="count">Este é um programa de fãs, não oficial, sem ligação com o grupo Cloud Imperium. O conteúdo que não foi feito pelos autores ou usuários pertence aos seus donos.</p>
   </section>
   <div id="wipe"></div>
 </main>

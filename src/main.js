@@ -1,7 +1,6 @@
-const { app, Notification, BrowserWindow, ipcMain, shell, dialog, clipboard, safeStorage } = require('electron')
+const { app, Notification, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron')
 const fs = require('fs')
 const path = require('path')
-const crypto = require('crypto')
 const { pathToFileURL } = require('url')
 const core = require('./core')
 const game = require('./game')
@@ -12,15 +11,12 @@ const { createUpdater } = require('./updater')
 const { readTexts } = require('./p4k')
 const { fillMissing } = require('./patch')
 const { Panel, keyName, SHORTCUT, CONFIG } = require('./panel')
-const { Telemetry } = require('./telemetry')
 const { Translator } = require('./translate')
 const extras = require('./extras.json') // textos traduzidos por nós, por cima da base do Nxzzin (tools/textos.js)
 
 // Permite testar sem tocar nos dados nem no jogo de verdade.
 // O caminho fixo também é lido pelo plugin do Star Translator.
 app.setPath('userData', process.env.CENTRAL_SC_DATA || path.join(app.getPath('appData'), 'central-star-citizen'))
-
-const telemetry = new Telemetry({ port: Number(process.env.CENTRAL_SC_TELEMETRY) || 2942 })
 
 const NX = ['https://nxzzin.github.io/Star-Translator', 'https://raw.githubusercontent.com/Nxzzin/Star-Translator/main']
 const EN_URL = 'https://raw.githubusercontent.com/Dymerz/StarCitizen-Localization/main/data/Localization/english/global.ini'
@@ -236,12 +232,12 @@ async function installOne(name, force) {
   return { name, applied, lines: base.map.size, offline: !!base.offline }
 }
 
-/** Vídeo e sons vêm do RSI Launcher instalado no PC: só são tocados, nunca copiados. */
+/** Vídeo, marca e sons vêm do RSI Launcher instalado no PC: só são mostrados, nunca copiados. */
 function launcherMedia() {
   const out = {}
   if (!settings.launcher) return out
   const base = path.join(path.dirname(settings.launcher), 'resources', 'app.asar', 'app', 'assets')
-  const files = { video: 'videos/sc_bg_video.webm', click: 'sounds/effects/default_click.wav', hover: 'sounds/effects/default_rollover.wav' }
+  const files = { video: 'videos/sc_bg_video.webm', logo: 'logos/sc-game-logo-wide.svg', click: 'sounds/effects/default_click.wav', hover: 'sounds/effects/default_rollover.wav' }
   for (const [id, f] of Object.entries(files)) try { if (fs.existsSync(path.join(base, f))) out[id] = pathToFileURL(path.join(base, f)).href } catch {}
   try {
     const dir = path.join(base, 'sounds', 'music', 'SC')
@@ -269,7 +265,6 @@ async function state() {
     panelOpacity: settings.panelOpacity,
     panelKey: keyName(panel.keys.show),
     panelConfigKey: keyName(panel.keys.config),
-    tracking: telemetry.state,
     media: launcherMedia(),
     want: settings.want,
     own: settings.own,
@@ -277,8 +272,14 @@ async function state() {
   }
 }
 
-/** A senha fica cifrada pelo Windows e só vale para falar com o jogo neste PC. */
-function trackingPass() { try { return settings.trackingPass ? safeStorage.decryptString(Buffer.from(settings.trackingPass, 'base64')) : '' } catch { return '' } }
+/** Desfaz a telemetria da 1.9.0. Com o jogo aberto, tenta na próxima vez que a Central abrir. */
+async function clearTelemetry() {
+  if (settings.trackingPass === undefined && !settings.trackingDirs) return
+  if (settings.trackingDirs?.length && await game.isRunning()) return
+  try { for (const dir of settings.trackingDirs || []) game.dropTelemetry(dir) } catch { return }
+  delete settings.trackingPass; delete settings.trackingDirs
+  saveJson('settings.json', settings)
+}
 
 const api = {
   state,
@@ -350,24 +351,22 @@ const api = {
     const logs = game.channels(settings.root).map((c) => ({ c, file: path.join(c.dir, 'Game.log') }))
       .map((x) => { try { return { ...x, time: fs.statSync(x.file).mtimeMs } } catch { return null } }).filter(Boolean).sort((a, b) => b.time - a.time)
     const found = !!logs.length && reader.read(logs[0].file)
-    const t = telemetry.tracked, tracked = found ? reader.log.find(t) : ''
-    const list = found ? reader.log.list().slice(0, 60) : []
-    // Rastreada que o log não mostrou: vale o que a telemetria contou.
-    if (t?.title && !tracked) list.unshift({ id: 'telemetria', title: t.title, state: 'active', objectives: t.objective ? [{ text: t.objective, state: 'new' }] : [] })
-    const order = (m) => m.id === (tracked || 'telemetria') ? 0 : m.state === 'active' ? 1 : 2
-    list.sort((a, b) => order(a) - order(b))
+    // A fixada vem primeiro, depois as em andamento. Quando ela acaba, deixa de valer sozinha.
+    const pinned = (m) => m.state === 'active' && m.id === settings.panelPin
+    const order = (m) => pinned(m) ? 0 : m.state === 'active' ? 1 : 2
+    const list = found ? reader.log.list().sort((a, b) => order(a) - order(b)).slice(0, 60) : []
     return {
       found,
       channel: logs[0]?.c.name || '',
       live: !!logs.length && Date.now() - logs[0].time < 60000,
       shard: found ? reader.log.shard : '',
-      tracking: telemetry.state,
-      missions: list.map((m) => ({ ...inPortuguese(m), ...(m.title ? describe(m.title) : { id: '', brief: [], levels: [], type: '', hostiles: '', allies: '', info: null, blueprints: [], issues: [], reports: [] }), logId: m.id, tracked: order(m) === 0 })),
+      missions: list.map((m) => ({ ...inPortuguese(m), ...(m.title ? describe(m.title) : { id: '', brief: [], levels: [], type: '', hostiles: '', allies: '', info: null, blueprints: [], issues: [], reports: [] }), logId: m.id, pinned: pinned(m) })),
       issues: issues.list, issuesUpdated: issues.updated || '', issuesFailed: !!issues.failed
     }
   },
   /** Liga, desliga e ajusta a sobreposição. */
-  panel({ on, opacity, edit, reset, show, config }) {
+  panel({ on, opacity, edit, reset, show, config, pin }) {
+    if (typeof pin === 'string') settings.panelPin = pin.slice(0, 64)
     for (const [name, key, next] of [['show', 'panelKey', show], ['config', 'panelConfigKey', config]]) if (typeof next === 'string') {
       const problem = panel.setKey(name, next)
       if (problem) throw new Error(`${problem} Continua ${keyName(panel.keys[name])}.`)
@@ -378,30 +377,7 @@ const api = {
     if (reset) Object.assign(settings, { panelBox: null, panelOpacity: 82, panelZoom: 100 })
     saveJson('settings.json', settings)
     panel.set({ on: settings.panel, opacity: settings.panelOpacity, zoom: settings.panelZoom, box: settings.panelBox, edit })
-  },
-  /** Missão rastreada: liga a telemetria oficial no user.cfg, ou usa a senha que o jogador já tem no jogo. */
-  async tracking({ on, pass }) {
-    const mine = settings.trackingDirs || []
-    if (on) {
-      const own = typeof pass === 'string' && pass.trim()
-      if (own && !/^[\x20-\x7e]{1,128}$/.test(own)) throw new Error('Essa senha não parece certa. Copie de novo nas opções do jogo.')
-      let word = own
-      if (!own) {
-        await mustBeClosed()
-        const dirs = game.channels(settings.root).map((c) => c.dir)
-        if (!dirs.length) throw new Error('Não achei o Star Citizen neste PC.')
-        word = dirs.map(game.telemetryPass).find(Boolean) || crypto.randomBytes(12).toString('hex')
-        for (const dir of dirs) if (!game.telemetryPass(dir)) { game.setTelemetry(dir, word); if (!mine.includes(dir)) mine.push(dir) }
-      }
-      settings.trackingPass = safeStorage.encryptString(word).toString('base64')
-    } else {
-      // Só desfaz o que a própria Central escreveu.
-      if (mine.length) { await mustBeClosed(); for (const dir of mine) game.setTelemetry(dir, ''); mine.length = 0 }
-      settings.trackingPass = ''
-    }
-    settings.trackingDirs = mine
-    saveJson('settings.json', settings)
-    telemetry.set(trackingPass())
+    if (typeof pin === 'string') panel.tick()
   },
   addReport({ id, problem, fix }) {
     if (typeof id !== 'string' || !id || !String(problem || '').trim()) throw new Error('Escreva o que aconteceu na missão.')
@@ -498,9 +474,8 @@ else {
       note(text) { if (lines++ < 500) fs.appendFile(diary, `${new Date().toLocaleTimeString('pt-BR')} ${text}\n`, () => {}) }
     })
     // Fechar a Central fecha o painel junto.
-    win.on('closed', () => { telemetry.changed = () => {}; telemetry.set(''); panel.close() })
-    telemetry.changed = () => { tell('missoes'); panel.tick() }
-    telemetry.set(trackingPass())
+    win.on('closed', () => panel.close())
+    clearTelemetry()
     panel.setKey('show', settings.panelKey)
     panel.setKey('config', settings.panelConfigKey)
     try { panel.start(); panel.set({ on: settings.panel, opacity: settings.panelOpacity, zoom: settings.panelZoom, box: settings.panelBox }) } catch (e) { console.error('sobreposição', e) }

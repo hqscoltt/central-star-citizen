@@ -96,20 +96,21 @@ function install(dir, text) {
   setLanguage(dir, true)
 }
 
-function changeCfg(dir, values) {
+function setLanguage(dir, portuguese) {
   const cfg = path.join(dir, 'user.cfg')
   const old = read(cfg)
   // Guarda uma cópia do user.cfg original antes da primeira mudança.
   if (old && !fs.existsSync(cfg + '.backup-central')) fs.copyFileSync(cfg, cfg + '.backup-central')
-  const next = setCfg(old, values)
+  const next = setCfg(old, { g_language: portuguese ? PT : 'english', g_languageAudio: 'english' })
   if (next !== old) writeAtomic(cfg, next)
 }
-function setLanguage(dir, portuguese) { changeCfg(dir, { g_language: portuguese ? PT : 'english', g_languageAudio: 'english' }) }
 
-/** Opção oficial "Game Telemetry". Não liga a parte que deixa programas acionarem comandos no jogo. */
-const TELEMETRY = 'server.game.telemetry.'
-const telemetryPass = (dir) => getCfg(read(path.join(dir, 'user.cfg')), `${TELEMETRY}passphrase`) || ''
-function setTelemetry(dir, pass) { changeCfg(dir, { [`${TELEMETRY}enabled`]: pass ? 1 : null, [`${TELEMETRY}passphrase`]: pass || null }) }
+/** A versão 1.9.0 podia ligar a telemetria no user.cfg. Tira só o que ela escreveu. */
+function dropTelemetry(dir) {
+  const cfg = path.join(dir, 'user.cfg'), old = read(cfg)
+  const next = setCfg(old, { 'server\\.game\\.telemetry\\.enabled': null, 'server\\.game\\.telemetry\\.passphrase': null })
+  if (next !== old) writeAtomic(cfg, next)
+}
 
 function uninstall(dir) {
   fs.rmSync(path.dirname(iniPath(dir)), { recursive: true, force: true })
@@ -125,4 +126,4 @@ function isRunning() {
     (err, out) => resolve(err ? true : /starcitizen\.exe/i.test(out))))
 }
 
-module.exports = { searchDisks, launcherFromWindows, isRunning, CHANNELS, findRoot, isRoot, findLauncher, channels, install, setLanguage, telemetryPass, setTelemetry, uninstall, iniPath, writeAtomic }
+module.exports = { searchDisks, launcherFromWindows, isRunning, CHANNELS, findRoot, isRoot, findLauncher, channels, install, setLanguage, dropTelemetry, uninstall, iniPath, writeAtomic }
