@@ -97,17 +97,19 @@ input[type=checkbox]:checked { background:var(--edge) } input[type=checkbox]:che
 .news { min-width:0; align-self:end }
 .newstabs { height:auto; gap:8px 26px; flex-wrap:wrap; margin-bottom:18px } .newstabs button { padding:6px 0 10px; font-size:17px; overflow:visible }
 .newstabs button::after { content:""; position:absolute; left:0; bottom:2px; height:2px; width:0; background:#fff; transition:width var(--t) var(--ease) } .newstabs button:hover::after,.newstabs button[aria-pressed=true]::after { width:100% } .newstabs button[aria-pressed=true] { color:#fff }
-.cards { display:flex; gap:20px; overflow:auto hidden; height:306px; padding:20px 48px 12px 0; margin:-16px -48px 0 0; align-items:flex-start }
-.card { flex:none; width:440px; height:260px; display:flex; position:relative; padding:0; border:0; background:none; overflow:visible; border-radius:8px; text-align:left; white-space:normal; font-weight:400; --x:0; --y:0 }
+.cards { display:flex; gap:20px; overflow:auto hidden; height:322px; padding:44px 48px 12px 0; margin:-20px -48px 0 0; align-items:flex-start }
+.card { flex:none; width:240px; height:260px; display:flex; position:relative; padding:0; border:0; background:none; overflow:visible; border-radius:8px; text-align:left; white-space:normal; font-weight:400; --x:0; --y:0 }
 .card::before { display:none } .card::after { content:""; position:absolute; inset:0; z-index:0; background:var(--s4); clip-path:var(--cut); border-radius:8px; transition:background-color var(--t) var(--ease) } .card:hover::after { background:var(--accent-hover) } .card.in { animation:up .35s var(--out) backwards; animation-delay:calc(var(--i)*.06s) }
-.card .box { flex:1; display:flex; margin:1px; z-index:1; background:var(--s0); clip-path:var(--cut); border-radius:7px; position:relative; overflow:hidden; transition:background-color var(--t) var(--ease) } .card:hover .box { background:var(--s1) } .has-pic .txt { margin-right:52% }
+.card .box { flex:1; display:flex; margin:1px; z-index:1; background:var(--s0); clip-path:var(--cut); border-radius:7px; position:relative; overflow:hidden; transition:background-color var(--t) var(--ease) } .card:hover .box { background:var(--s1) } .card.notes { width:440px } .card.has-pic { width:532px } .has-pic .txt { margin-right:322px }
 .card .txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; padding:22px 20px }
-.card .pic { position:absolute; z-index:2; top:-14px; right:1px; bottom:1px; width:52%; filter:drop-shadow(0 6px 10px rgb(0 0 0/.45)); transform:perspective(800px) rotateY(calc(var(--x)*9deg)) rotateX(calc(var(--y)*-7deg)); transition:transform .25s var(--out) }
-.card .pic > span { position:absolute; inset:0; overflow:hidden; border-radius:7px 7px 0 0; clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%) }
-.card .pic img { position:absolute; inset:-5%; width:110%; height:110%; object-fit:cover; background:var(--s2); transform:translate(calc(var(--x)*-14px),calc(var(--y)*-10px)); transition:transform .25s var(--out) }
+.card .pic { position:absolute; z-index:2; inset:1px 1px 1px auto; width:322px }
+/* .pop é o recorte transparente da RSI: 25 px maior que a arte de cada lado (408x336 sobre 358x286), por isso sai da caixa. */
+.card .pic > span { position:absolute; inset:0; overflow:hidden; clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%) } .card .art { border-radius:0 7px 0 0 } .card .pic > .pop { top:-28px }
+.card .pic img { position:absolute; inset:0; width:100%; height:100%; max-width:none; object-fit:cover; background:var(--s2) } .card .pop img { inset:5.5px auto auto -22.5px; width:367px; height:302px; background:none; transform:translate(calc(var(--x)*-6px),calc(var(--y)*-4px)); transition:transform .25s var(--out) }
 .card .box::after { content:""; position:absolute; left:-20%; top:50%; width:150%; height:70px; opacity:0; pointer-events:none; background:linear-gradient(90deg,rgb(158 208 250/.6),transparent); transform:translate(-100%) rotate(-45deg) } .card:hover .box::after { animation:sweep .5s linear }
 .card b { font-size:18px; line-height:1.25; font-weight:600; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; flex:none } .card em { font-style:normal; margin-top:auto; color:var(--accent); font-weight:600 } .card small { font-size:13.5px; line-height:1.4; color:var(--soft); display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden } .card small.date { color:var(--muted); flex:none }
 .card.notes small:not(.date) { white-space:pre-line; -webkit-line-clamp:6 }
+.card:not(.notes) small:not(.date):nth-last-child(2) { -webkit-line-clamp:7 }
 
 /* sininho */
 #bell { display:grid; place-items:center; overflow:visible; padding:0 10px } #badge { position:absolute; top:9px; right:0; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--accent); color:#04121c; font-size:11px; line-height:18px; font-weight:700; animation:pop .3s cubic-bezier(.4,1.75,.3,1) }

@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert/strict')
-const { News, parseHub, parseYoutube, parseStatus, parseReleases, ago, safeUrl } = require('../src/news')
+const { News, parseHub, parseYoutube, parseStatus, parseReleases, parseCards, ago, safeUrl } = require('../src/news')
 const { Bell } = require('../src/bell')
 const block = (n, t) => `<a class="content-block2 hub-block full " href="/comm-link/Patch-Notes/${n}-X" ><div class="background" style="background-image:url('https://media.robertsspaceindustries.com/a/b.png');"></div><div class="title trans-opacity trans-03s">${t}</div><div class="time_ago">Posted: <span class="value">2 weeks ago</span></div><div class="body"><p>Oi &amp; tchau</p></div></a>`
 
@@ -28,4 +28,14 @@ test('sininho: antigo não alerta, novo alerta uma vez, limpo não volta', () =>
 test('notícias: site fora do ar mantém o que já tinha', async () => {
   const cache = { patch: [{ id: '9' }] }; const n = new News(cache, { save() {}, onItems() {}, get: async () => { throw new Error() } })
   assert.equal(await n.refresh(), false); assert.deepEqual(n.data.patch, [{ id: '9' }])
+})
+test('cartões do launcher: arquivo da Central, endereços conferidos e campanha nova sozinha', () => {
+  const file = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'cartoes.json'), 'utf8'))
+  const all = [...parseCards(file, 'comunidade'), ...parseCards(file, 'novatos')]
+  assert.equal(all.length, file.comunidade.length + file.novatos.length)
+  for (const [k, c] of [...file.comunidade, ...file.novatos].entries()) assert.equal(all[k].image + all[k].overlay, c.image + c.overlay)
+  const hub = [{ id: '99999', title: 'Nave Nova - Voe Mais', body: '' }, { id: '99998', title: 'Q&A: X - Y', body: '' }, { id: '5', title: 'Velha - Nave', body: '' }]
+  assert.deepEqual(parseCards(file, 'comunidade', hub).slice(0, 2).map((c) => c.title), ['Nave Nova', file.comunidade[0].title])
+  const [bad] = parseCards({ comunidade: [{ title: 'x', url: 'https://robertsspaceindustries.com', image: 'https://outro.com/a.png' }, { title: 'y', url: 'https://outro.com' }] }, 'comunidade')
+  assert.equal(bad.image, ''); assert.deepEqual(parseCards({}, 'comunidade', hub), [])
 })

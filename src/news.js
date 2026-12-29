@@ -1,7 +1,7 @@
 // Notícias do jogo e da Central. Só páginas e feeds públicos, sem login.
 const RSI = 'https://robertsspaceindustries.com'
-const HELP = 'https://support.robertsspaceindustries.com'
 const REPO = 'hqscoltt/central-star-citizen'
+const CARDS = `https://raw.githubusercontent.com/${REPO}/main/cartoes.json`
 const YOUTUBE = 'https://www.youtube.com/feeds/videos.xml?channel_id=UCTeLqJq1mXUX5WWoNXLmOIA'
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—', hellip: '…' }
@@ -59,37 +59,17 @@ function parseStatus(xml) {
   }).filter((i) => i.id)
 }
 
-// Guias oficiais para quem está começando. O texto do guia é em inglês; aqui fica o resumo.
-const GUIDES_PT = {
-  360025028633: ['Primeiros passos no universo', 'O básico para sair do quarto, andar e voar pela primeira vez.'],
-  360008166874: ['Jogando com amigos', 'Como criar um grupo e entrar no mesmo servidor.'],
-  16444523494423: ['O que fazer no dia a dia', 'As atividades que o jogo oferece e como começar cada uma.'],
-  360020925254: ['Como pousar a nave', 'Pedir pouso, achar o hangar e descer sem bater.'],
-  360008918933: ['Missões e contratos', 'Onde pegar missões e como ganhar dinheiro com elas.'],
-  360007262334: ['Equipando o personagem', 'Armas, armadura e itens que você precisa carregar.'],
-  360006780033: ['Compras no universo', 'Lojas, terminais e onde comprar cada coisa.'],
-  360034785754: ['Comércio de cargas', 'Comprar barato, transportar e vender mais caro.'],
-  360008085873: ['Lugares do Star Citizen', 'Planetas, luas, estações e cidades.'],
-  360002696273: ['Naves e veículos', 'Para que serve cada tipo de nave.'],
-  360037987493: ['Opções de multijogador', 'Os modos do jogo para jogar com outras pessoas.'],
-  360037490754: ['Lista para começar', 'Conta, pacote do jogo e instalação.'],
-  115013373508: ['Instalar o RSI Launcher', 'Como baixar e instalar o launcher oficial.'],
-  360042417374: ['Requisitos mínimos do PC', 'O que o seu computador precisa ter.'],
-  115010056428: ['Criar uma conta RSI', 'Cadastro no site oficial.'],
-  360038991694: ['Central de boas-vindas', 'Guias e vídeos oficiais para novatos.'],
-  360048403193: ['Saindo de New Babbage', 'Do quarto até o hangar.'],
-  360047674554: ['Saindo da Area18', 'Do quarto até o hangar.'],
-  32579562665239: ['Saindo de Orison', 'Do quarto até o hangar.'],
-  360048403313: ['Saindo de Lorville', 'Do quarto até o hangar.'],
-  360039575113: ['Galactapedia', 'A enciclopédia oficial do universo do jogo.'],
-  360006492734: ['As moedas do jogo', 'UEC, aUEC, REC e crédito da loja.'],
-  360037988493: ['Participe da comunidade', 'Onde a comunidade se encontra.']
-}
-function parseGuides(json) {
-  return (json.articles || []).filter((a) => !a.draft).sort((a, b) => a.position - b.position).map((a) => {
-    const pt = GUIDES_PT[a.id]
-    return { id: String(a.id), title: pt ? pt[0] : a.title, body: pt ? pt[1] : cut(text(a.body), 140), image: ((a.body || '').match(/<img[^>]+src="(https:\/\/support\.robertsspaceindustries\.com\/[^"]+)"/) || [])[1] || '', url: `${HELP}/hc/en-us/articles/${a.id}`, date: 0 }
-  })
+/**
+ * Cartões do launcher (cartoes.json, no nosso GitHub): mesmos assuntos, com a arte e o recorte publicados pela RSI.
+ * Atualizar esse arquivo muda os cartões de todo mundo sem precisar de versão nova.
+ */
+const ART = /^https:\/\/robertsspaceindustries\.com\/i\/[0-9a-f]{40}\/resize\([\w,]+\)\/source\.(?:webp|png)$/
+function parseCards(json, tab, hub = []) {
+  const str = (s, max) => cut(typeof s === 'string' ? s : '', max), art = (u) => ART.test(u) ? u : ''
+  const cards = (Array.isArray(json[tab]) ? json[tab] : []).filter((c) => c?.title && safeUrl(c.url))
+    .map((c) => ({ id: str(c.title, 80), title: str(c.title, 80), body: str(c.body, 200), action: str(c.action, 30), image: art(c.image), overlay: art(c.overlay), url: safeUrl(c.url), date: 0 }))
+  // Campanha lançada depois do último ajuste do arquivo entra sozinha, na frente.
+  return cards.length ? [...highlights(hub.filter((h) => Number(h.id) > (json.visto || Infinity))), ...cards] : []
 }
 
 function parseReleases(list) {
@@ -101,13 +81,13 @@ function parseReleases(list) {
 
 const TEN_MIN = 10 * 6e4
 const SOURCES = {
-  links: { every: TEN_MIN, get: async (f) => parseHub(await f(`${RSI}/en/comm-link`)) },
-  comunidade: { every: 3 * TEN_MIN, get: async (f) => highlights((await Promise.all(['', '?page=2', '?page=3'].map(async (p) => parseHub(await f(`${RSI}/en/comm-link${p}`))))).flat()) },
+  links: { every: TEN_MIN, get: async (f) => parseHub(await f(`${RSI}/en/comm-link`)).slice(0, 8) },
+  comunidade: { every: TEN_MIN, get: async (f) => { const [c, hub] = await Promise.all([f(CARDS), f(`${RSI}/en/comm-link`)]); return parseCards(JSON.parse(c), 'comunidade', parseHub(hub)) } },
   patch: { every: TEN_MIN, get: async (f) => parseHub(await f(`${RSI}/patch-notes`)) },
   videos: { every: 3 * TEN_MIN, get: async (f) => parseYoutube(await f(YOUTUBE)) },
   status: { every: TEN_MIN, get: async (f) => parseStatus(await f('https://status.robertsspaceindustries.com/index.xml')) },
   central: { every: 3 * TEN_MIN, get: async (f) => parseReleases(JSON.parse(await f(`https://api.github.com/repos/${REPO}/releases?per_page=15`))) },
-  novatos: { every: 12 * 36e5, get: async (f) => (await Promise.all([360001757273, 360001757213].map(async (s) => parseGuides(JSON.parse(await f(`${HELP}/api/v2/help_center/en-us/sections/${s}/articles.json?per_page=30`)))))).flat() }
+  novatos: { every: TEN_MIN, get: async (f) => parseCards(JSON.parse(await f(CARDS)), 'novatos') }
 }
 
 async function download(url) {
@@ -147,4 +127,4 @@ function safeUrl(url) {
   try { const u = new URL(url); return u.protocol === 'https:' && (HOSTS.test(u.hostname) || (u.hostname === 'github.com' && u.pathname.startsWith(`/${REPO}/`))) ? u.href : '' } catch { return '' }
 }
 
-module.exports = { highlights, News, parseHub, parseYoutube, parseStatus, parseGuides, parseReleases, ago, safeUrl, REPO }
+module.exports = { highlights, News, parseHub, parseYoutube, parseStatus, parseCards, parseReleases, ago, safeUrl, REPO }

@@ -210,11 +210,10 @@ function drawNews(anim) {
   $('cards').replaceChildren(...list.map((i, n) => {
     const b = el('button', { className: `card${newsTab === 'central' ? ' notes' : ''}` })
     const img = i.image ? el('img', { src: i.image, alt: '', loading: 'lazy', draggable: false }) : null
-    const pic = img ? el('span', { className: 'pic' }, el('span', {}, img)) : ''
+    const pic = img ? el('span', { className: 'pic' }, el('span', { className: 'art' }, img), i.overlay ? el('span', { className: 'pop' }, el('img', { src: i.overlay, alt: '', draggable: false })) : '') : ''
     if (img) { b.classList.add('has-pic'); img.onerror = () => { pic.remove(); b.classList.remove('has-pic') } }
-    b.append(el('span', { className: 'box' }, el('span', { className: 'txt' }, el('b', { textContent: i.title }), el('small', { textContent: i.body || when(i.date) }), i.body && i.date ? el('small', { className: 'date', textContent: when(i.date) }) : '', el('em', { textContent: GO[newsTab] }))), pic)
-    if (pic && !calm) {
-      // A imagem fica acima do cartão e acompanha o mouse.
+    b.append(el('span', { className: 'box' }, el('span', { className: 'txt' }, el('b', { textContent: i.title }), el('small', { textContent: i.body || when(i.date) }), i.body && i.date ? el('small', { className: 'date', textContent: when(i.date) }) : '', el('em', { textContent: i.action || GO[newsTab] }))), pic)
+    if (i.overlay && !calm) {
       b.onpointermove = (e) => { if (drag?.moved) return; const r = b.getBoundingClientRect(); b.style.setProperty('--x', ((e.clientX - r.left) / r.width - 0.5).toFixed(3)); b.style.setProperty('--y', ((e.clientY - r.top) / r.height - 0.5).toFixed(3)) }
       b.onpointerleave = () => { b.style.setProperty('--x', 0); b.style.setProperty('--y', 0) }
     }
@@ -354,7 +353,7 @@ let space, slide = -1, slideTimer
 /** Sem o vídeo do launcher: artes oficiais das notícias, direto do site da RSI, com zoom lento. */
 function nextSlide() {
   clearTimeout(slideTimer)
-  const list = [...new Set([...(news.comunidade || []).slice(0, 5), ...(news.patch || []).slice(0, 3)].map((i) => i.image).filter(Boolean))]
+  const list = [...new Set([...(news.links || []).slice(0, 5), ...(news.patch || []).slice(0, 3)].map((i) => i.image).filter(Boolean))]
   if (!list.length || !space) return
   slideTimer = setTimeout(nextSlide, 14000)
   if (tab !== 'inicio' || document.hidden) return
