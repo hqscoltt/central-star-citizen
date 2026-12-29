@@ -13,7 +13,7 @@ const TAG = /\s*\[([^\]]*\b(?:XP|BP)\b[^\]]*)\]/g
 
 /** Resume a leitura do log no que cabe num canto da tela. A recompensa em aUEC não sai no log: só XP e blueprint. */
 function panelView(r) {
-  const active = (r.missions || []).filter((m) => m.state === 'active').sort((a, b) => (b.touched || 0) - (a.touched || 0))
+  const active = (r.missions || []).filter((m) => m.state === 'active').sort((a, b) => !!b.tracked - !!a.tracked || (b.touched || 0) - (a.touched || 0))
   const name = (m) => m.title.replace(TAG, '').trim() || 'Missão sem nome no log'
   const m = active[0]
   if (!m) return { title: '' }
@@ -21,7 +21,7 @@ function panelView(r) {
   if (m.blueprints.length && !rewards.some((t) => /blueprint/i.test(t))) rewards.push('Blueprint')
   const todo = m.objectives.filter((o) => o.state === 'new'), done = m.objectives.filter((o) => o.state === 'complete')
   return {
-    title: name(m), rewards,
+    title: name(m), rewards, tracked: !!m.tracked,
     objectives: [...(todo.length < 5 ? done.slice(todo.length - 5) : []), ...todo.slice(0, 8)].map((o) => ({ text: o.text, done: o.state === 'complete' })),
     left: Math.max(0, todo.length - 8),
     bugs: m.issues.slice(0, 2).map((i) => i.pt ? i.pt.title : i.title),

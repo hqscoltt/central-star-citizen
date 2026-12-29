@@ -20,6 +20,7 @@ mobiGlas_ui_ObjectiveEvent_Fail=Objective Failed:
 mobiGlas_ui_ObjectiveEvent_Deactivated=Objective Withdrawn:`)
 
 const strip = (s) => s.replace(/<\/?\w+>/g, '').replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim()
+const plain = (s) => strip(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** O aviso do jogo sai no log já traduzido, então os rótulos vêm dos próprios arquivos de tradução. */
@@ -35,7 +36,7 @@ function buildLabels(...maps) {
 
 class MissionLog {
   constructor(labels) { this.labels = labels; this.turn = 0; this.reset() }
-  reset() { this.missions = new Map(); this.shard = ''; this.known = 0 }
+  reset() { this.missions = new Map(); this.contracts = new Map(); this.shard = ''; this.known = 0 }
 
   get(id, title, at) {
     if (!this.missions.has(id)) this.missions.set(id, { id, title: title || '', state: 'active', at, objectives: [] })
@@ -47,6 +48,12 @@ class MissionLog {
     if (line.includes('<Join PU>')) {
       const shard = line.match(/shard\[([^\]]+)\]/)
       if (shard) this.shard = shard[1]
+      return
+    }
+    // O marcador liga a missão ao número do contrato, o mesmo que a telemetria informa.
+    if (line.includes('<CLocalMissionPhaseMarker::CreateMarker>')) {
+      const m = line.match(/missionId \[([0-9a-f-]{36})\].*contractDefinitionId\s*\[([0-9a-f-]{36})\]/i)
+      if (m) this.contracts.set(m[1], m[2].toLowerCase())
       return
     }
     if (line.includes('<MissionEnded>')) {
@@ -88,6 +95,16 @@ class MissionLog {
     m.state = state
     m.endedAt = at
     if (!m.title && title) m.title = title
+  }
+
+  /** Qual missão do log é a rastreada no jogo. Dois contratos iguais se separam pelo título, pelo objetivo e pela novidade. */
+  find(t) {
+    if (!t) return ''
+    const same = (a, b) => !!plain(b) && plain(a) === plain(b), id = (t.contractId || '').toLowerCase()
+    const active = [...this.missions.values()].filter((m) => m.state === 'active')
+    const byId = id ? active.filter((m) => this.contracts.get(m.id) === id) : []
+    const score = (m) => (same(m.title, t.title) ? 2 : 0) + (m.objectives.some((o) => o.state === 'new' && same(o.text, t.objective)) ? 1 : 0)
+    return (byId.length ? byId : active.filter((m) => same(m.title, t.title))).sort((a, b) => score(b) - score(a) || (b.touched || 0) - (a.touched || 0))[0]?.id || ''
   }
 
   list() { return [...this.missions.values()].reverse() }

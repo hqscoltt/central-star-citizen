@@ -96,14 +96,20 @@ function install(dir, text) {
   setLanguage(dir, true)
 }
 
-function setLanguage(dir, portuguese) {
+function changeCfg(dir, values) {
   const cfg = path.join(dir, 'user.cfg')
   const old = read(cfg)
   // Guarda uma cópia do user.cfg original antes da primeira mudança.
   if (old && !fs.existsSync(cfg + '.backup-central')) fs.copyFileSync(cfg, cfg + '.backup-central')
-  const next = setCfg(old, { g_language: portuguese ? PT : 'english', g_languageAudio: 'english' })
+  const next = setCfg(old, values)
   if (next !== old) writeAtomic(cfg, next)
 }
+function setLanguage(dir, portuguese) { changeCfg(dir, { g_language: portuguese ? PT : 'english', g_languageAudio: 'english' }) }
+
+/** Opção oficial "Game Telemetry". Não liga a parte que deixa programas acionarem comandos no jogo. */
+const TELEMETRY = 'server.game.telemetry.'
+const telemetryPass = (dir) => getCfg(read(path.join(dir, 'user.cfg')), `${TELEMETRY}passphrase`) || ''
+function setTelemetry(dir, pass) { changeCfg(dir, { [`${TELEMETRY}enabled`]: pass ? 1 : null, [`${TELEMETRY}passphrase`]: pass || null }) }
 
 function uninstall(dir) {
   fs.rmSync(path.dirname(iniPath(dir)), { recursive: true, force: true })
@@ -119,4 +125,4 @@ function isRunning() {
     (err, out) => resolve(err ? true : /starcitizen\.exe/i.test(out))))
 }
 
-module.exports = { searchDisks, launcherFromWindows, isRunning, CHANNELS, findRoot, isRoot, findLauncher, channels, install, setLanguage, uninstall, iniPath, writeAtomic }
+module.exports = { searchDisks, launcherFromWindows, isRunning, CHANNELS, findRoot, isRoot, findLauncher, channels, install, setLanguage, telemetryPass, setTelemetry, uninstall, iniPath, writeAtomic }

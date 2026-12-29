@@ -210,11 +210,5 @@ kbd { font:600 14px Bai,sans-serif; padding:7px 14px; border:1px solid var(--edg
 .cards::-webkit-scrollbar-thumb { background-color:var(--thumb) } .cards::-webkit-scrollbar-thumb:hover,.cards::-webkit-scrollbar-thumb:active { background-color:var(--s4) } .cards::-webkit-scrollbar-track { background-color:transparent } .cards::-webkit-scrollbar-track:hover { background-color:var(--s1) }
 .cards::-webkit-scrollbar-button:horizontal:end:increment { display:block; width:46px } .cards::-webkit-scrollbar-button:horizontal:start:decrement,.cards::-webkit-scrollbar-button:horizontal:start:increment,.cards::-webkit-scrollbar-button:horizontal:end:decrement { display:none }
 
-/* marca do jogo no meio do topo, como no launcher, e o nosso nome embaixo */
-#inicio { grid-template-rows:1fr auto auto; align-content:safe end } .hero,.news { grid-row:2 } .foot { grid-row:3 }
-.brand { grid-area:1/1/2/-1; justify-self:center; align-self:center; width:35vw; min-width:360px; padding-bottom:26px; pointer-events:none; user-select:none; filter:drop-shadow(0 1px 6px rgb(4 18 28/.55)) }
-.brand img { display:block; width:100%; height:auto } .brand img[hidden] { display:none }
-.brand span { display:flex; align-items:center; gap:14px; margin-top:8px; width:96.7% } .brand span::before,.brand span::after { content:""; flex:1; height:2px; background:#fff } .brand span img { width:58% }
-/* janela baixa: a marca desce ao lado do título; sem espaço, some inteira */
-@media (max-height:800px) and (min-width:1160px) { .brand { margin-bottom:-46px; padding-bottom:14px } }
-@media (max-height:735px),(max-height:800px) and (max-width:1159px) { .brand { display:none } }
+#inicio { align-content:safe end }
+.tile.tracked { border-color:var(--accent-hover) } .tile.tracked small { color:var(--accent-hover); font-weight:600 }

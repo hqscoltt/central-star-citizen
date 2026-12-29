@@ -230,7 +230,7 @@ async function loadMissions() {
   misTimer = setTimeout(loadMissions, 3000)
 }
 
-let misPick = '', misShown = '', misBefore = new Map()
+let misTracked = '', misPick = '', misShown = '', misBefore = new Map()
 const svg = (tag, at, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); e.append(...kids); return e }
 const progress = (m) => { const all = m.objectives.filter((o) => o.state !== 'withdrawn'); return { done: all.filter((o) => o.state === 'complete').length, all: all.length } }
 const cleanTitle = (t) => t.replace(/\s*\[[^\]]*\b(?:XP|BP)\b[^\]]*\]/g, '').trim() || 'Missão sem nome no log'
@@ -276,7 +276,7 @@ function contract(m, isNew) {
     m.id ? keep('form', 'Deu problema? Registrar', form) : '')
   const box = el('article', { className: `contract ${m.state}${isNew ? ' boot' : ''}` }, el('i', { className: 'beam' }),
     el('div', { className: 'chead' }, ring(m, isNew ? 0 : before?.done),
-      el('div', { className: 'ctitle' }, el('p', { className: 'eyebrow' }, el('span', { className: 'state', textContent: STATES[m.state] }), m.type ? el('span', { textContent: `Tipo: ${m.type}` }) : ''), el('h4', { textContent: cleanTitle(m.title) }), el('p', { className: 'chips' }, ...rewardTags(m.title).map((t) => el('span', { className: 'gain', textContent: t }))))),
+      el('div', { className: 'ctitle' }, el('p', { className: 'eyebrow' }, el('span', { className: 'state', textContent: m.tracked ? 'Rastreada no jogo' : STATES[m.state] }), m.type ? el('span', { textContent: `Tipo: ${m.type}` }) : ''), el('h4', { textContent: cleanTitle(m.title) }), el('p', { className: 'chips' }, ...rewardTags(m.title).map((t) => el('span', { className: 'gain', textContent: t }))))),
     ...m.issues.map(issueBox),
     ...m.reports.map((x, index) => {
       const del = el('button', { className: 'link', textContent: 'Apagar' })
@@ -296,14 +296,17 @@ function drawMissions(r) {
   const active = r.missions.filter((m) => m.state === 'active'), n = active.length
   $('misStatus').className = r.live ? 'on' : ''
   $('misStatus').lastElementChild.textContent = [r.live ? `Jogo conectado (${r.channel})` : 'Jogo fechado', n ? `${n} em andamento` : 'nenhuma missão em andamento', r.shard && r.live ? `servidor ${r.shard}` : ''].filter(Boolean).join(', ')
-  // Sem escolha da pessoa, abre a missão com a novidade mais recente.
-  const latest = [...active].sort((a, b) => (b.touched || 0) - (a.touched || 0))[0] || r.missions[0]
+  // Sem escolha da pessoa, abre a rastreada no jogo; sem ela, a com a novidade mais recente. Trocar a rastreada no jogo troca aqui.
+  const tracked = r.missions.find((x) => x.tracked)
+  if ((tracked?.logId || '') !== misTracked) { misTracked = tracked?.logId || ''; if (tracked) misPick = '' }
+  $('misHint').hidden = r.tracking !== 'off'
+  const latest = tracked || [...active].sort((a, b) => (b.touched || 0) - (a.touched || 0))[0] || r.missions[0]
   const m = r.missions.find((x) => x.logId === misPick) || latest
   const open = new Set([...$('misList').querySelectorAll('details[open]')].map((d) => d.dataset.key))
   $('misTiles').hidden = r.missions.length < 2
   $('misTiles').replaceChildren(...r.missions.map((x) => {
     const { done, all } = progress(x), bar = el('i'); bar.style.setProperty('--p', all ? done / all : 0)
-    const b = el('button', { className: `tile ${x.state}` }, el('small', { textContent: STATES[x.state] }), el('b', { textContent: cleanTitle(x.title) }), bar)
+    const b = el('button', { className: `tile ${x.state}${x.tracked ? ' tracked' : ''}` }, el('small', { textContent: x.tracked ? 'Rastreada no jogo' : STATES[x.state] }), el('b', { textContent: cleanTitle(x.title) }), bar)
     b.setAttribute('aria-pressed', x === m)
     b.onclick = () => { misPick = x.logId; drawMissions(r); $('misTiles').querySelector('[aria-pressed=true]')?.focus() }
     return b
@@ -362,10 +365,17 @@ function drawPanel() {
   $('painel').checked = st.panel
   $('opaco').value = st.panelOpacity; $('opaco').style.setProperty('--v', `${st.panelOpacity}%`); $('opacoN').textContent = `${st.panelOpacity}%`
   $('opaco').disabled = $('moverPainel').disabled = $('padraoPainel').disabled = !st.panel
+  drawTracking()
   if (!keyWait) waitKey('')
   $('painelMis').textContent = st.panel ? 'Desligar sobreposição' : 'Ligar sobreposição'
   $('painelMis').setAttribute('aria-pressed', st.panel)
 }
+const TRACK = { off: 'Liga a telemetria do jogo. Faça com o jogo fechado.', waiting: 'Ligado. Esperando o jogo abrir.', on: 'Conectado ao jogo.', denied: 'O jogo recusou a senha. Copie a senha das opções do jogo e cole abaixo.' }
+function drawTracking() { $('segue').checked = st.tracking !== 'off'; $('segueNota').textContent = TRACK[st.tracking] }
+const setTracking = async (patch) => { try { await api('tracking', patch) } finally { await refresh() } }
+$('segue').onchange = () => run(null, async () => { const on = $('segue').checked; await setTracking({ on }); toast(on ? 'Pronto. Abra o jogo e rastreie uma missão.' : 'Desligado.') })
+on('usaSenha', async () => { if (!$('senha').value.trim()) throw new Error('Cole a senha. Ela fica em Options, na aba Comms, FOIP, VR & Head Tracking.'); await setTracking({ on: true, pass: $('senha').value }); $('senha').value = '' })
+$('misTrack').onclick = () => { goTo('ajustes'); setTimeout(() => $('rastreada').scrollIntoView({ block: 'center' }), 600) }
 const setPanel = async (patch) => { try { await api('panel', patch) } finally { await refresh() } }
 $('painel').onchange = () => run(null, () => setPanel({ on: $('painel').checked }))
 on('painelMis', () => setPanel({ on: !st.panel }))
@@ -510,7 +520,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#panel,
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openBell(false) })
 $('winNotes').onchange = () => run(null, () => api('bellWindows', { on: $('winNotes').checked }))
 on('clearNotes', () => api('clearBell'))
-onCentral((what) => { if (what === 'noticias') loadNews(); else if (what === 'jogo') refresh(); else if (what === 'sino') drawBell(); else if (what === 'abrir-sino') openBell(true) })
+onCentral((what) => { if (what === 'noticias') loadNews(); else if (what === 'jogo') refresh(); else if (what === 'missoes') { refresh(); loadMissions() } else if (what === 'sino') drawBell(); else if (what === 'abrir-sino') openBell(true) })
 // Voltou para a janela sem jogo ou launcher encontrado: procura de novo.
 addEventListener('focus', () => { if (st && (!st.channels.length || !st.launcher)) refresh() })
 
@@ -575,7 +585,6 @@ function nextSlide() {
 function stopSlides() { clearTimeout(slideTimer); slide = -1; $('bg').classList.remove('art'); $('bg').querySelectorAll('.slide').forEach((x) => x.remove()) }
 
 function playVideo() {
-  if (st?.media?.logo && !$('logo').src) { $('logo').onload = () => { $('logo').hidden = false }; $('logo').src = st.media.logo }
   const want = st?.media?.video && !calm
   let v = $('bg').querySelector('video')
   // Sem o vídeo do launcher entra o fundo da própria Central.
