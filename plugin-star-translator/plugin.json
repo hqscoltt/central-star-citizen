@@ -1,0 +1,10 @@
+{
+  "id": "central-star-citizen",
+  "name": "Central Star Citizen",
+  "version": "1.0.0",
+  "author": "Central Star Citizen",
+  "description": "Aplica as suas revisões de texto da Central depois de cada instalação da tradução.",
+  "about": "Lê as revisões salvas no programa Central Star Citizen e troca esses textos no global.ini depois que o Star Translator instala a tradução.\nSó mexe no arquivo de tradução. Não acessa a internet, não usa atalhos de teclado e não toca no processo do jogo.",
+  "assembly": "CentralStarCitizen.dll",
+  "minAppVersion": "2.0.0"
+}

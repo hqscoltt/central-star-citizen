@@ -1,0 +1,59 @@
+{
+  "name": "central-star-citizen",
+  "version": "1.0.0",
+  "description": "Tradução, revisão e guia de blueprints do Star Citizen em português",
+  "author": "hqscoltt",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^40.10.6",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "electron-updater": "^6.8.11"
+  },
+  "build": {
+    "appId": "local.central-star-citizen",
+    "productName": "Central Star Citizen",
+    "files": [
+      "src/**",
+      "ui/**",
+      "package.json",
+      "LICENCAS.txt"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "ui/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Central Star Citizen",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Central-Star-Citizen-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "hqscoltt",
+      "repo": "central-star-citizen",
+      "releaseType": "release"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hqscoltt/central-star-citizen.git"
+  }
+}

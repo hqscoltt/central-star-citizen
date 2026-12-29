@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://media.robertsspaceindustries.com https://support.robertsspaceindustries.com https://*.zdusercontent.com https://i.ytimg.com; font-src 'self'; media-src file:">
+<title>Central Star Citizen</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top">
+  <div id="brand">
+    <h1><button id="menuBtn" aria-expanded="false" aria-controls="menu">Central Star Citizen <i class="caret"></i></button></h1>
+    <div id="menu" inert>
+      <button data-menu="ajustes">Ajustes</button>
+      <button data-link="ajuda">Ajuda <i class="ext"></i></button>
+      <button data-link="spectrum">Spectrum <i class="ext"></i></button>
+      <button data-link="issueCouncil">Issue Council <i class="ext"></i></button>
+      <button data-link="descobrir">Conhecer o jogo <i class="ext"></i></button>
+      <button data-menu="sair">Fechar a Central</button>
+    </div>
+  </div>
+  <div id="vol" hidden>
+    <button id="mute" aria-pressed="false" aria-label="Tirar o som da música"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4H4Z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
+    <input id="volume" type="range" min="0" max="100" aria-label="Volume da música">
+  </div>
+  <nav class="tabs" aria-label="Telas">
+    <button data-tab="inicio" aria-current="page">Início</button>
+    <button data-tab="missoes">Missões</button>
+    <button data-tab="blueprints">Blueprints</button>
+    <button data-tab="revisao">Revisão</button>
+    <span id="ink"></span>
+  </nav>
+  <div id="gear" class="tabs">
+    <button id="bell" aria-label="Novidades" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7ZM10 20a2 2 0 0 0 4 0"/></svg><span id="badge" hidden></span></button>
+    <button data-tab="ajustes">Ajustes</button></div>
+</div>
+<main>
+  <div id="bg"></div>
+  <section id="inicio" class="enter">
+    <div class="hero">
+      <h2>Star Citizen<br>em português</h2>
+      <div id="channels"></div>
+    </div>
+    <div class="news">
+      <div class="tabs newstabs" role="group" aria-label="Notícias">
+        <button data-news="comunidade" aria-pressed="true">Comunidade</button>
+        <button data-news="novatos">Novos cidadãos</button>
+        <button data-news="patch">Patch notes</button>
+        <button data-news="videos">Vídeos</button>
+        <button data-news="central">Central</button>
+      </div>
+      <div class="cards" id="cards" tabindex="0" aria-label="Notícias"></div>
+    </div>
+    <div class="foot">
+      <details><summary>E o risco de banimento?</summary>
+        <p class="note">A Central só coloca o arquivo de tradução na pasta que a própria RSI indicou e muda o idioma no <code class="inline">user.cfg</code>. Ela não toca na memória nem no processo do jogo, não aperta teclas e não muda nada com o jogo aberto. As missões vêm do <code class="inline">Game.log</code>, só para leitura. Nenhum programa de terceiros tem garantia total, e a regra da RSI pode mudar.</p></details>
+      <p>Tradução feita por <b>Nxzzin</b> (Star Translator, licença MIT). <button class="link" data-link="nx">Página do projeto</button> &nbsp; <button class="link" data-link="apoiar">Apoiar o autor</button></p>
+    </div>
+  </section>
+
+  <section id="missoes" hidden>
+    <header><h2>Suas missões</h2><div class="row"><button data-link="issueCouncil">Issue Council</button><button data-link="spectrum">Fórum oficial</button></div></header>
+    <p class="count" id="misStatus" role="status"></p>
+    <div id="misList"></div>
+    <h3>Bugs de missão que a RSI já reconheceu</h3>
+    <p class="note" id="issuesNote"></p>
+    <div id="issues"></div>
+    <h3>Missão travada: tente nesta ordem</h3>
+    <ol class="note">
+      <li>Confira no mobiGlas se a missão certa está rastreada e se o objetivo mudou.</li>
+      <li>Saia da área, espere alguns minutos e volte.</li>
+      <li>Saia para o menu e entre de novo, de preferência em outro servidor. A missão pode não continuar com você.</li>
+      <li>Abandone só por último: abandonar ou falhar pode tirar reputação com quem deu a missão.</li>
+    </ol>
+  </section>
+
+  <section id="blueprints" hidden>
+    <header><h2>Blueprints</h2><div class="row"><button id="scmdb">Abrir SCMDB</button><button id="scmdbCopy">Copiar tradução do SCMDB</button></div></header>
+    <p class="note">Veja qual missão dá o blueprint que você procura. No SCMDB, clique no globo, cole o link copiado e aperte Enter para ver o site em português.</p>
+    <div class="row"><input id="bpSearch" type="search" placeholder="Blueprint ou missão" aria-label="Buscar blueprint ou missão">
+      <select id="bpFilter" aria-label="Mostrar"><option value="">Todos</option><option value="want">Quero</option><option value="own">Já tenho</option><option value="missing">Ainda não tenho</option></select></div>
+    <p class="count" id="bpCount" role="status"></p>
+    <div id="bpList" class="list"></div>
+  </section>
+
+  <section id="revisao" hidden>
+    <header><h2>Revisão dos textos</h2><div class="row"><button id="revImport">Importar</button><button id="revExport">Exportar</button></div></header>
+    <p class="note">Corrija o que ficou em inglês ou estranho. Suas revisões entram no jogo quando você reinstala a tradução.</p>
+    <div class="row"><input id="revSearch" type="search" placeholder="Texto em inglês, português ou código" aria-label="Buscar texto">
+      <select id="revFilter" aria-label="Mostrar"><option value="pendentes">Ainda em inglês</option><option value="revisadas">Revisadas</option><option value="">Todos</option></select>
+      <button id="revAi">Traduzir a lista com IA</button><button class="main" id="revApply">Aplicar no jogo</button></div>
+    <p class="count" id="revCount" role="status"></p>
+    <div id="revList" class="list"></div>
+  </section>
+
+  <section id="ajustes" hidden>
+    <header><h2>Ajustes</h2></header>
+    <div class="field"><span>Pasta do jogo</span><code id="root"></code><button id="pickRoot">Trocar</button></div>
+    <div class="field"><span>RSI Launcher</span><code id="launcher"></code><button id="pickLauncher">Trocar</button></div>
+    <div class="field"><label for="variant">Versão da tradução</label><select id="variant"></select></div>
+    <div class="field"><label for="auto">Atualizar a tradução ao abrir</label><input type="checkbox" id="auto"></div>
+    <div class="field"><span>Shaders</span><span class="grow muted">Limpar ajuda quando o jogo trava ou mostra gráficos quebrados depois de um patch.</span><button id="shaders">Limpar shaders</button></div>
+    <div class="field"><label for="video">Vídeo de fundo</label><input type="checkbox" id="video"><span class="grow muted">Usa o vídeo do RSI Launcher deste PC. Sem o launcher, mostra o fundo da Central.</span></div>
+    <div class="field"><label for="music">Música</label><input type="checkbox" id="music"><span class="grow muted">As músicas do RSI Launcher deste PC. Ela para quando você sai da janela da Central.</span></div>
+    <div class="field"><label for="sounds">Sons dos botões</label><input type="checkbox" id="sounds"><span class="grow muted">Os do RSI Launcher deste PC ou, sem ele, os da Central.</span></div>
+    <h3>Tradução com IA</h3>
+    <p class="note">Opcional. Usa a API da Claude, cobrada na sua conta conforme o uso. A chave fica protegida pelo Windows neste PC.</p>
+    <div class="field"><label for="key">Chave da API</label><input id="key" type="password" autocomplete="off" class="grow"><button id="saveKey">Salvar</button><button class="link" data-link="chave">Criar chave</button></div>
+    <div class="field"><label for="model">Modelo</label><select id="model"></select></div>
+    <p class="count" id="version"></p>
+    <p class="count">Programa de fã, sem ligação com a Cloud Imperium Games ou a Roberts Space Industries. Star Citizen é marca da Cloud Imperium.</p>
+  </section>
+  <div id="wipe"></div>
+</main>
+<aside id="panel" aria-label="Novidades" inert>
+  <div id="upd"></div>
+  <div id="notes"></div>
+  <div class="pfoot"><label><input type="checkbox" id="winNotes"> Avisar também no Windows</label><button class="link" id="clearNotes">Limpar</button></div>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="space.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

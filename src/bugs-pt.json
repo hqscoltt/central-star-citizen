@@ -1,0 +1,6 @@
+{
+  "7dbf0d7aa829": { "title": "Sair do jogo apaga o histórico de missões", "text": "Ao fechar o jogo e voltar, o histórico de missões aparece vazio. É só visual: as missões que você já tinha concluído continuam valendo." },
+  "cdf30177bcdf": { "title": "\"Evict Illegal Occupants\" (posto abandonado): os alvos não aparecem", "text": "Você aceita a missão, chega ao local e não há ninguém. Sem os ocupantes, não dá para concluir.\nAinda não existe solução." },
+  "0520a0996b8f": { "title": "Instalação subterrânea não avisa que você está invadindo", "text": "O aviso de invasão não aparece. Depois de entregar todas as missões da área, você deve ter 15 minutos para sair antes de os guardas atacarem.\nNão fique lá dentro sem motivo." },
+  "025c61196213": { "title": "\"Repel Raid on Orison\": os alvos não aparecem", "text": "Os inimigos da missão nunca surgem, então ela falha.\nAinda não existe solução. A RSI recomenda não aceitar esta missão, porque falhar ou abandonar tira reputação com a Crusader Security." }
+}
