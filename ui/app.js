@@ -575,6 +575,7 @@ function nextSlide() {
 function stopSlides() { clearTimeout(slideTimer); slide = -1; $('bg').classList.remove('art'); $('bg').querySelectorAll('.slide').forEach((x) => x.remove()) }
 
 function playVideo() {
+  if (st?.media?.logo && !$('logo').src) { $('logo').onload = () => { $('logo').hidden = false }; $('logo').src = st.media.logo }
   const want = st?.media?.video && !calm
   let v = $('bg').querySelector('video')
   // Sem o vídeo do launcher entra o fundo da própria Central.

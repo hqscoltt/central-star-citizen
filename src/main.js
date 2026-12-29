@@ -232,12 +232,12 @@ async function installOne(name, force) {
   return { name, applied, lines: base.map.size, offline: !!base.offline }
 }
 
-/** Vídeo e sons vêm do RSI Launcher instalado no PC: só são tocados, nunca copiados. */
+/** Vídeo, marca e sons vêm do RSI Launcher instalado no PC: só são mostrados, nunca copiados. */
 function launcherMedia() {
   const out = {}
   if (!settings.launcher) return out
   const base = path.join(path.dirname(settings.launcher), 'resources', 'app.asar', 'app', 'assets')
-  const files = { video: 'videos/sc_bg_video.webm', click: 'sounds/effects/default_click.wav', hover: 'sounds/effects/default_rollover.wav' }
+  const files = { video: 'videos/sc_bg_video.webm', logo: 'logos/sc-game-logo-wide.svg', click: 'sounds/effects/default_click.wav', hover: 'sounds/effects/default_rollover.wav' }
   for (const [id, f] of Object.entries(files)) try { if (fs.existsSync(path.join(base, f))) out[id] = pathToFileURL(path.join(base, f)).href } catch {}
   try {
     const dir = path.join(base, 'sounds', 'music', 'SC')
