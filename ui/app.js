@@ -264,7 +264,47 @@ document.querySelectorAll('[data-news]').forEach((b) => {
     drawNews(true)
   }
 })
-$('cards').addEventListener('wheel', (e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('cards').scrollLeft += e.deltaY; e.preventDefault() } }, { passive: false })
+$('cards').addEventListener('wheel', (e) => { cancelAnimationFrame(glide); if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('cards').scrollLeft += e.deltaY; e.preventDefault() } }, { passive: false })
+
+// Clicar e arrastar para o lado, com um deslize ao soltar.
+let drag = null, glide = 0
+$('cards').addEventListener('pointerdown', (e) => {
+  cancelAnimationFrame(glide)
+  if (e.button === 0 && e.pointerType === 'mouse') drag = { x: e.clientX, left: $('cards').scrollLeft, last: e.clientX, at: e.timeStamp, v: 0, moved: false }
+})
+$('cards').addEventListener('pointermove', (e) => {
+  if (!drag) return
+  if (!drag.moved) {
+    if (Math.abs(e.clientX - drag.x) < 6) return
+    drag.moved = true
+    $('cards').setPointerCapture(e.pointerId)
+    $('cards').classList.add('dragging')
+  }
+  const dt = Math.max(1, e.timeStamp - drag.at)
+  drag.v = 0.7 * ((drag.last - e.clientX) / dt) + 0.3 * drag.v
+  drag.last = e.clientX; drag.at = e.timeStamp
+  $('cards').scrollLeft = drag.left + drag.x - e.clientX
+})
+function endDrag(e) {
+  const d = drag
+  drag = null
+  if (!d?.moved) return
+  // Quem arrastou não quis abrir o cartão.
+  const stop = (c) => { c.preventDefault(); c.stopPropagation() }
+  $('cards').addEventListener('click', stop, { capture: true, once: true })
+  setTimeout(() => { $('cards').removeEventListener('click', stop, true); $('cards').classList.remove('dragging') }, 0)
+  if (calm || e.type !== 'pointerup' || e.timeStamp - d.at > 80) return
+  let v = d.v, then = performance.now(), pos = $('cards').scrollLeft
+  const step = (now) => {
+    const dt = Math.min(40, now - then); then = now
+    pos += v * dt; v *= 0.995 ** dt; $('cards').scrollLeft = pos
+    if (Math.abs(v) > 0.03) glide = requestAnimationFrame(step)
+  }
+  glide = requestAnimationFrame(step)
+}
+$('cards').addEventListener('pointerup', endDrag)
+$('cards').addEventListener('pointercancel', endDrag)
+$('cards').addEventListener('dragstart', (e) => e.preventDefault())
 
 const UPD = { checking: 'Procurando atualização...', none: 'Você está na versão mais nova.', error: 'Não deu para procurar atualização agora.', disabled: 'Atualização desligada nesta cópia de teste.', idle: '' }
 let fresh = new Set()
