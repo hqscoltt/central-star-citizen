@@ -25,4 +25,4 @@ SOFTWARE.
 
 
 Fonte Bai Jamjuree: Cadson Demak, SIL Open Font License 1.1 (ui/fonts/OFL.txt).
-O vídeo de fundo, as músicas e os sons são lidos do RSI Launcher instalado no PC; não são distribuídos com este programa.
+O vídeo de fundo, as músicas e os sons são lidos do RSI Launcher instalado no PC; não são distribuídos com este programa. Sem o launcher, o fundo mostra as imagens públicas das notícias do site da RSI.

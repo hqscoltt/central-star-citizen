@@ -37,4 +37,4 @@ O plugin para o Star Translator fica em `plugin-star-translator`. Para compilar,
 
 A tradução é do projeto [Star Translator](https://github.com/Nxzzin/Star-Translator), de **Nxzzin** (licença MIT). Veja [LICENCAS.txt](LICENCAS.txt).
 
-Programa de fã, sem ligação com a Cloud Imperium Games ou a Roberts Space Industries.
+Este é um programa de fãs, não oficial, sem ligação com o grupo Cloud Imperium. O conteúdo que não foi feito pelos autores ou usuários pertence aos seus donos. Site oficial: [robertsspaceindustries.com](https://robertsspaceindustries.com).

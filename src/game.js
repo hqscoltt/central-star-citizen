@@ -47,6 +47,30 @@ async function launcherFromWindows() {
   return ''
 }
 
+const SKIP = /^(windows|\$.*|system volume information|programdata|appdata|node_modules|recovery|perflogs|\..*)$/i
+/** Procura jogo e launcher em todos os discos, para quem instalou numa pasta diferente. */
+async function searchDisks(starts, ms = 25000) {
+  const until = Date.now() + ms, found = { root: '', launcher: '' }
+  starts ??= [...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((l) => `${l}:\\`).filter((d) => fs.existsSync(d))
+  await Promise.all(starts.map(async (start) => {
+    let level = [start]
+    for (let depth = 0; depth < 6 && level.length; depth++) {
+      const next = []
+      for (const dir of level) {
+        if (Date.now() > until || (found.root && found.launcher)) return
+        let list
+        try { list = await fs.promises.readdir(dir, { withFileTypes: true }) } catch { continue }
+        if (!found.root && list.some((d) => CHANNELS.includes(d.name)) && isRoot(dir)) { found.root = dir; continue }
+        const exe = path.join(dir, 'RSI Launcher.exe')
+        if (!found.launcher && list.some((d) => d.name === 'RSI Launcher.exe') && fs.existsSync(exe)) { found.launcher = exe; continue }
+        for (const d of list) if (d.isDirectory() && !SKIP.test(d.name)) next.push(path.join(dir, d.name))
+      }
+      level = next
+    }
+  }))
+  return found
+}
+
 function findLauncher(root) {
   const list = []
   if (root) list.push(path.join(path.dirname(root), 'RSI Launcher', 'RSI Launcher.exe'))
@@ -95,4 +119,4 @@ function isRunning() {
     (err, out) => resolve(err ? true : /starcitizen\.exe/i.test(out))))
 }
 
-module.exports = { launcherFromWindows, isRunning, CHANNELS, findRoot, isRoot, findLauncher, channels, install, setLanguage, uninstall, iniPath, writeAtomic }
+module.exports = { searchDisks, launcherFromWindows, isRunning, CHANNELS, findRoot, isRoot, findLauncher, channels, install, setLanguage, uninstall, iniPath, writeAtomic }

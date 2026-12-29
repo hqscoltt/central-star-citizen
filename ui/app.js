@@ -28,9 +28,8 @@ async function refresh() {
   st = await api('state')
   $('version').textContent = `versão ${st.version}`
   $('root').textContent = st.root || 'não encontrada'
-  $('launcher').textContent = st.launcher || 'não encontrado'
   $('auto').checked = st.autoUpdate
-  $('video').checked = st.video; $('sounds').checked = st.sounds; $('music').checked = st.music; $('volume').value = st.volume
+  $('sounds').checked = st.sounds; $('music').checked = st.music; $('volume').value = st.volume
   for (const [id, opts, val] of [['variant', st.variants, st.variant], ['model', st.models, st.model]]) {
     $(id).replaceChildren(...Object.entries(opts).map(([value, text]) => el('option', { value, textContent: text })))
     $(id).value = val
@@ -219,7 +218,7 @@ on('revImport', async () => { const r = await api('importRevisions'); if (r) { t
 on('scmdb', () => api('openLink', { id: 'scmdb' }))
 on('scmdbCopy', async () => { await api('copyScmdb'); toast('Link copiado. No SCMDB: clique no globo, cole e aperte Enter.') })
 on('pickRoot', async () => { await api('pickRoot'); await refresh() })
-on('pickLauncher', async () => { await api('pickLauncher'); await refresh() })
+on('findGame', async () => { const root = await api('findGame'); await refresh(); toast(root ? 'Jogo encontrado.' : 'Não achei o Star Citizen nos discos deste PC.', !root) }, 'Procurando...')
 on('shaders', async () => { const r = await api('clearShaders'); if (!r.canceled) toast(r.failed ? 'Alguns shaders estavam em uso. Feche o jogo e tente de novo.' : r.removed ? 'Shaders limpos.' : 'Não havia shaders para limpar.', !!r.failed) })
 on('saveKey', async () => { await api('saveSettings', { key: $('key').value }); $('key').value = ''; await refresh(); toast(st.hasKey ? 'Chave salva.' : 'Chave removida.') })
 $('auto').onchange = () => run(null, () => api('saveSettings', { autoUpdate: $('auto').checked }))
@@ -257,7 +256,7 @@ function drawNews(anim) {
   }))
   $('cards').scrollLeft = left
 }
-async function loadNews() { news = await api('news'); drawNews() }
+async function loadNews() { news = await api('news'); drawNews(); playVideo() }
 document.querySelectorAll('[data-news]').forEach((b) => {
   b.onclick = () => {
     newsTab = b.dataset.news
@@ -301,7 +300,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#panel,
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openBell(false) })
 $('winNotes').onchange = () => run(null, () => api('bellWindows', { on: $('winNotes').checked }))
 on('clearNotes', () => api('clearBell'))
-onCentral((what) => { if (what === 'noticias') loadNews(); else if (what === 'sino') drawBell(); else if (what === 'abrir-sino') openBell(true) })
+onCentral((what) => { if (what === 'noticias') loadNews(); else if (what === 'jogo') refresh(); else if (what === 'sino') drawBell(); else if (what === 'abrir-sino') openBell(true) })
 // Voltou para a janela sem jogo ou launcher encontrado: procura de novo.
 addEventListener('focus', () => { if (st && (!st.channels.length || !st.launcher)) refresh() })
 
@@ -344,13 +343,34 @@ document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => goTo(
 addEventListener('resize', moveInk)
 document.fonts.ready.then(moveInk)
 
-let space
+let space, slide = -1, slideTimer
+/** Sem o vídeo do launcher: artes oficiais das notícias, direto do site da RSI, com zoom lento. */
+function nextSlide() {
+  clearTimeout(slideTimer)
+  const list = [...new Set([...(news.patch || []).slice(0, 5), ...(news.comunidade || [])].map((i) => i.image).filter(Boolean))]
+  if (!list.length || !space) return
+  slideTimer = setTimeout(nextSlide, 14000)
+  if (tab !== 'inicio' || document.hidden) return
+  slide = (slide + 1) % list.length
+  const img = el('img', { className: 'slide', alt: '', src: list[slide] })
+  img.onload = () => {
+    if (!space || img.naturalWidth < 900) { img.remove(); return }
+    $('bg').classList.add('art'); space.pause()
+    requestAnimationFrame(() => img.classList.add('on'))
+    const old = [...$('bg').querySelectorAll('.slide')].filter((x) => x !== img)
+    setTimeout(() => old.forEach((x) => x.remove()), 2000)
+  }
+  img.onerror = () => img.remove()
+  $('bg').append(img)
+}
+function stopSlides() { clearTimeout(slideTimer); slide = -1; $('bg').classList.remove('art'); $('bg').querySelectorAll('.slide').forEach((x) => x.remove()) }
+
 function playVideo() {
-  const want = st?.media?.video && st.video && !calm
+  const want = st?.media?.video && !calm
   let v = $('bg').querySelector('video')
   // Sem o vídeo do launcher entra o fundo da própria Central.
-  if (want) { space?.remove(); space = null } else { v?.remove(); space ??= startSpace($('bg'), calm || !st?.video) }
-  if (space) { if (tab === 'inicio' && !document.hidden && st?.video) space.play(); else space.pause() }
+  if (want) { space?.remove(); space = null; stopSlides() } else { v?.remove(); space ??= startSpace($('bg'), calm); if (slide < 0) nextSlide() }
+  if (space) { if (tab === 'inicio' && !document.hidden && !$('bg').classList.contains('art')) space.play(); else space.pause() }
   if (!want) return
   if (!v) {
     v = el('video', { src: st.media.video, muted: true, loop: true })
@@ -374,7 +394,7 @@ function sound(name) {
 let lastHover
 document.addEventListener('pointerover', (e) => { const b = e.target.closest?.('button'); if (b && b !== lastHover && !b.classList.contains('link')) sound('hover'); lastHover = b })
 document.addEventListener('click', (e) => { if (e.target.closest?.('button')) sound('click') })
-for (const k of ['video', 'sounds']) $(k).onchange = () => run(null, async () => { await api('saveSettings', { [k]: $(k).checked }); st[k] = $(k).checked; playVideo() })
+$('sounds').onchange = () => run(null, async () => { await api('saveSettings', { sounds: $('sounds').checked }); st.sounds = $('sounds').checked })
 
 // ---------- música e menu ----------
 let song, track = 0

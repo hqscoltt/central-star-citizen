@@ -57,6 +57,17 @@ async function locate() {
     const near = path.join(path.dirname(path.dirname(settings.launcher)), 'StarCitizen')
     if (game.isRoot(near)) settings.root = near
   }
+  // Não achou nos lugares de costume: olha os discos inteiros uma vez, sem travar a tela.
+  if (!settings.root && !searched) { searched = true; deepSearch().then((ok) => ok && tell('jogo')) }
+}
+let searched = false, searching
+function deepSearch() {
+  return searching ??= game.searchDisks().then((f) => {
+    if (f.root) settings.root = f.root
+    if (f.launcher && !settings.launcher) settings.launcher = f.launcher
+    if (f.root) saveJson('settings.json', settings)
+    return !!f.root
+  }).finally(() => { searching = null })
 }
 const texts = new Map() // pasta remota -> { text, map }
 
@@ -202,7 +213,6 @@ async function state() {
     variants: VARIANTS,
     variant: settings.variant,
     autoUpdate: settings.autoUpdate,
-    video: settings.video,
     sounds: settings.sounds,
     music: settings.music,
     volume: settings.volume,
@@ -241,7 +251,7 @@ const api = {
     return true
   },
   async play() {
-    if (!settings.launcher || !fs.existsSync(settings.launcher)) throw new Error('RSI Launcher não encontrado. Indique em Ajustes.')
+    if (!settings.launcher || !fs.existsSync(settings.launcher)) throw new Error('Não achei o RSI Launcher neste PC. Instale pelo site oficial e tente de novo.')
     const err = await shell.openPath(settings.launcher)
     if (err) throw new Error(err)
   },
@@ -256,16 +266,16 @@ const api = {
     saveJson('settings.json', settings)
     return true
   },
-  async pickLauncher() {
-    const r = await dialog.showOpenDialog(win, { title: 'Escolha o RSI Launcher.exe', properties: ['openFile'], filters: [{ name: 'RSI Launcher', extensions: ['exe'] }] })
-    if (r.canceled) return false
-    if (path.basename(r.filePaths[0]).toLowerCase() !== 'rsi launcher.exe') throw new Error('Escolha o arquivo RSI Launcher.exe.')
-    settings.launcher = r.filePaths[0]
+  async findGame() {
+    looked = 0
+    settings.root = game.findRoot()
+    await locate()
+    if (!settings.root) await deepSearch()
     saveJson('settings.json', settings)
-    return true
+    return settings.root
   },
   saveSettings(patch) {
-    for (const k of ['autoUpdate', 'video', 'sounds', 'music']) if (typeof patch[k] === 'boolean') settings[k] = patch[k]
+    for (const k of ['autoUpdate', 'sounds', 'music']) if (typeof patch[k] === 'boolean') settings[k] = patch[k]
     if (Number.isFinite(patch.volume)) settings.volume = Math.min(100, Math.max(0, Math.round(patch.volume)))
     if (VARIANTS[patch.variant]) settings.variant = patch.variant
     if (require('./ai').MODELS[patch.model]) settings.model = patch.model
@@ -412,7 +422,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { win.restore(); win.focus() } })
   app.whenReady().then(() => {
-    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, video: true, sounds: true, music: true, volume: 20, model: 'claude-opus-5-6', key: '', want: [], own: [] })
+    settings = loadJson('settings.json', { root: '', launcher: '', variant: 'PTBR', autoUpdate: true, sounds: true, music: true, volume: 20, model: 'claude-opus-5-6', key: '', want: [], own: [] })
     revisions = loadJson('revisoes.json', {})
     reports = loadJson('relatos.json', {})
     etags = loadJson('etags.json', {})

@@ -95,20 +95,18 @@
 
   <section id="ajustes" hidden>
     <header><h2>Ajustes</h2></header>
-    <div class="field"><span>Pasta do jogo</span><code id="root"></code><button id="pickRoot">Trocar</button></div>
-    <div class="field"><span>RSI Launcher</span><code id="launcher"></code><button id="pickLauncher">Trocar</button></div>
+    <div class="field"><span>Pasta do jogo</span><code id="root"></code><button id="findGame">Procurar sozinho</button><button id="pickRoot">Escolher pasta</button></div>
     <div class="field"><label for="variant">Versão da tradução</label><select id="variant"></select></div>
     <div class="field"><label for="auto">Atualizar a tradução ao abrir</label><input type="checkbox" id="auto"></div>
     <div class="field"><span>Shaders</span><span class="grow muted">Limpar ajuda quando o jogo trava ou mostra gráficos quebrados depois de um patch.</span><button id="shaders">Limpar shaders</button></div>
-    <div class="field"><label for="video">Vídeo de fundo</label><input type="checkbox" id="video"><span class="grow muted">Usa o vídeo do RSI Launcher deste PC. Sem o launcher, mostra o fundo da Central.</span></div>
-    <div class="field"><label for="music">Música</label><input type="checkbox" id="music"><span class="grow muted">As músicas do RSI Launcher deste PC. Ela para quando você sai da janela da Central.</span></div>
-    <div class="field"><label for="sounds">Sons dos botões</label><input type="checkbox" id="sounds"><span class="grow muted">Os do RSI Launcher deste PC ou, sem ele, os da Central.</span></div>
+    <div class="field"><label for="music">Música</label><input type="checkbox" id="music"><span class="grow muted">As mesmas do RSI Launcher, se ele estiver neste PC. Ela para quando você sai da janela da Central.</span></div>
+    <div class="field"><label for="sounds">Sons dos botões</label><input type="checkbox" id="sounds"><span class="grow muted">O barulho ao passar o mouse e ao clicar.</span></div>
     <h3>Tradução com IA</h3>
     <p class="note">Opcional. Usa a API da Claude, cobrada na sua conta conforme o uso. A chave fica protegida pelo Windows neste PC.</p>
     <div class="field"><label for="key">Chave da API</label><input id="key" type="password" autocomplete="off" class="grow"><button id="saveKey">Salvar</button><button class="link" data-link="chave">Criar chave</button></div>
     <div class="field"><label for="model">Modelo</label><select id="model"></select></div>
     <p class="count" id="version"></p>
-    <p class="count">Programa de fã, sem ligação com a Cloud Imperium Games ou a Roberts Space Industries. Star Citizen é marca da Cloud Imperium.</p>
+    <p class="count">Este é um programa de fãs, não oficial, sem ligação com o grupo Cloud Imperium. O conteúdo que não foi feito pelos autores ou usuários pertence aos seus donos.</p>
   </section>
   <div id="wipe"></div>
 </main>

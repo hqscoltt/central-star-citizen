@@ -69,3 +69,12 @@ test('IA: pedido no formato certo e parada fora do normal vira erro', async () =
   assert.equal(sent.model, 'claude-opus-5-6')
   await assert.rejects(ai.translate('k', 'x', [{ key: 'a', en: 'Hi' }], fake('max_tokens')), /max_tokens/)
 })
+
+test('busca nos discos: acha jogo e launcher em pasta fora do comum', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), g = require('../src/game')
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-')), j = path.join(d, 'Meus', 'Jogos', 'Espaço'), l = path.join(d, 'Coisas', 'RSI')
+  fs.mkdirSync(path.join(j, 'LIVE', 'Bin64'), { recursive: true }); fs.mkdirSync(l, { recursive: true }); fs.writeFileSync(path.join(l, 'RSI Launcher.exe'), '')
+  assert.deepEqual(await g.searchDisks([d]), { root: j, launcher: path.join(l, 'RSI Launcher.exe') })
+  await fs.promises.rm(path.join(j, 'LIVE'), { recursive: true }); assert.equal((await g.searchDisks([d])).root, '')
+  await fs.promises.rm(d, { recursive: true })
+})
